@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fur Good Moments – rescuer dashboard</title>
+<style>
+  :root { --ink:#1d2433; --muted:#667085; --line:#e8eaee; --bg:#faf7f3; --accent:#e8590c; --accent-d:#c94a07; --accent-soft:#fff1e6; --ok:#2b8a3e; --warn:#b45309; --r:16px; --shadow:0 1px 2px rgba(16,24,40,.05),0 8px 24px rgba(16,24,40,.06); }
+  * { box-sizing:border-box; } body { margin:0; font:16px/1.5 ui-rounded,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  header { background:#fff; border-bottom:1px solid var(--line); padding:12px 20px; display:flex; gap:12px; align-items:baseline; flex-wrap:wrap; } header a { color:var(--accent-d); font-size:14px; }
+  main { max-width:1040px; margin:20px auto 60px; padding:0 16px; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:20px; align-items:start; } @media (max-width:860px){ main { grid-template-columns:minmax(0,1fr); } }
+  section { background:#fff; border-radius:var(--r); box-shadow:var(--shadow); padding:18px 20px; } h2 { margin:0 0 12px; font-size:18px; } h3 { margin:16px 0 6px; font-size:15px; }
+  label { display:block; font-size:13px; color:var(--muted); margin-top:10px; } input, select, textarea { width:100%; font:inherit; padding:10px; border:1.5px solid var(--line); border-radius:10px; background:#fff; min-height:44px; }
+  textarea { min-height:96px; } .two { display:grid; grid-template-columns:1fr 1fr; gap:10px; } .three { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; }
+  .btn { border:1.5px solid var(--accent); background:#fff; color:var(--accent-d); border-radius:12px; min-height:46px; padding:0 16px; font-weight:700; cursor:pointer; font:inherit; font-weight:700; } .btn.primary { background:var(--accent); color:#fff; } .btn:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline:3px solid #74c0fc; outline-offset:2px; }
+  .small { font-size:12px; color:var(--muted); } .gauge { height:14px; border-radius:99px; background:linear-gradient(90deg,#69db7c,#ffd43b,#ff8787); position:relative; margin:10px 0 4px; } .gauge i { position:absolute; top:-4px; width:4px; height:22px; background:var(--ink); border-radius:2px; transform:translateX(-2px); }
+  .big { font-size:34px; font-weight:800; letter-spacing:-.02em; } .flag { display:inline-block; font-size:12px; font-weight:700; padding:2px 10px; border-radius:99px; background:#fff4e6; color:var(--warn); border:1px solid #ffd8a8; } .flag.ok { background:#ebfbee; color:var(--ok); border-color:#b2f2bb; }
+  ul.tips { padding-left:18px; margin:6px 0; } ul.tips li { margin:6px 0; } pre { background:#1d2433; color:#e9ecef; padding:12px; border-radius:12px; overflow:auto; font-size:12px; white-space:pre-wrap; word-break:break-all; }
+  table { width:100%; border-collapse:collapse; font-size:14px; } td, th { text-align:left; padding:6px 4px; border-bottom:1px solid var(--line); }
+  .strip { display:flex; gap:6px; overflow-x:auto; margin:8px 0; } .strip figure { margin:0; flex:none; width:84px; text-align:center; font-size:11px; color:var(--muted); } .strip img { width:84px; height:84px; object-fit:cover; border-radius:8px; display:block; } .strip .best img { outline:3px solid var(--ok); }
+</style>
+</head>
+<body>
+<header><b>Fur Good Moments · Rescuer dashboard</b><span class="small">Scores a listing on your device. Nothing is uploaded. Demo: payments simulated.</span><a href="index.html">Back to the widget demo</a></header>
+<main>
+  <section aria-label="Listing details">
+    <h2>1. Describe the listing</h2>
+    <div class="two"><div><label for="f_name">Name</label><input id="f_name" value="Biscuit"></div><div><label for="f_type">Species</label><select id="f_type"><option value="1">Dog</option><option value="2">Cat</option></select></div></div>
+    <div class="three"><div><label for="f_age">Age (months)</label><input id="f_age" type="number" min="0" value="14"></div><div><label for="f_days">Days listed</label><input id="f_days" type="number" min="0" value="30"></div><div><label for="f_goal">Fund goal ($)</label><input id="f_goal" type="number" min="20" value="150"></div></div>
+    <div class="three"><div><label for="f_gender">Gender</label><select id="f_gender"><option value="1">Male</option><option value="2">Female</option><option value="3">Group</option></select></div><div><label for="f_size">Size</label><select id="f_size"><option value="1">Small</option><option value="2" selected>Medium</option><option value="3">Large</option><option value="4">Extra large</option></select></div><div><label for="f_fur">Fur</label><select id="f_fur"><option value="1">Short</option><option value="2" selected>Medium</option><option value="3">Long</option></select></div></div>
+    <div class="three"><div><label for="f_vacc">Vaccinated</label><select id="f_vacc"><option value="1">Yes</option><option value="2" selected>No</option><option value="3">Not sure</option></select></div><div><label for="f_dew">Dewormed</label><select id="f_dew"><option value="1">Yes</option><option value="2" selected>No</option><option value="3">Not sure</option></select></div><div><label for="f_ster">Sterilised</label><select id="f_ster"><option value="1">Yes</option><option value="2" selected>No</option><option value="3">Not sure</option></select></div></div>
+    <div class="three"><div><label for="f_health">Health</label><select id="f_health"><option value="1" selected>Healthy</option><option value="2">Minor injury</option><option value="3">Serious injury</option></select></div><div><label for="f_qty">Animals in listing</label><input id="f_qty" type="number" min="1" value="1"></div><div><label for="f_fee">Adoption fee ($)</label><input id="f_fee" type="number" min="0" value="0"></div></div>
+    <div class="two"><div><label for="f_photos">Photos</label><input id="f_photos" type="number" min="0" value="1"></div><div><label for="f_video">Videos</label><input id="f_video" type="number" min="0" value="0"></div></div>
+    <label style="display:flex;gap:8px;align-items:center"><input id="f_mixed" type="checkbox" style="width:auto;min-height:0"> Mixed breed</label>
+    <label for="f_desc">Description</label><textarea id="f_desc">Biscuit is a friendly young dog looking for a home.</textarea>
+    <div class="two"><div><label for="f_adopt">Adoption date (optional, for the anniversary reminder)</label><input id="f_adopt" type="date"></div><div style="align-self:end"><button class="btn" id="icsBtn" style="width:100%">Download reminder (.ics)</button></div></div>
+  </section>
+
+  <div style="display:grid;gap:20px">
+    <section aria-live="polite">
+      <h2>2. Risk and what may help</h2>
+      <div class="big" id="riskNum">–</div><span class="flag" id="riskFlag"></span>
+      <div class="gauge"><i id="gaugeDot"></i></div><div class="small" id="gaugeNote"></div>
+      <h3>Changes that went with shorter stays in past data</h3>
+      <ul class="tips" id="tips"></ul>
+      <div class="small">Model: LightGBM on 14,993 PetFinder.my starter-dataset listings, listing-time features only. AUC 0.740 with rescuer-grouped CV. These are associations in past data, not guarantees. Only change what is true. Some listing fields (for example sterilised) move risk in confusing ways because of who tends to list what, so we give no tip on them.</div>
+    </section>
+    <section>
+      <h2>3. Pick your best photo</h2>
+      <input type="file" id="photoIn" accept="image/*" multiple>
+      <div class="small" id="modelState" style="margin-top:6px">Photo model loads when you pick photos (about 17 MB once, then cached).</div>
+      <div class="strip" id="strip"></div>
+    </section>
+    <section>
+      <h2>4. Put the widget on your page</h2>
+      <p class="small" style="margin-top:0">Paste this one tag where the widget should appear. Your risk score travels with it, so no server is needed.</p>
+      <pre id="snippet"></pre>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" id="copyBtn">Copy snippet</button><button class="btn" id="prevBtn">Preview</button></div>
+      <div id="prevBox" style="margin-top:12px"></div>
+    </section>
+    <section>
+      <h2>5. Gifts seen in this browser (demo)</h2>
+      <table><thead><tr><th>Pet</th><th>Gifts</th><th>Total</th><th>Monthly</th></tr></thead><tbody id="giftRows"></tbody></table>
+      <div class="small" id="giftNote"></div>
+    </section>
+  </div>
+</main>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  let M = null, score = null;
+  const val = id => $(id).value;
+  function featuresFrom(o) {
+    const d = o.desc || "", words = d.trim() ? d.trim().split(/\s+/).length : 0;
+    return [o.type, o.age, o.mixed ? 1 : 0, o.gender, o.size, o.fur, o.vacc, o.dew, o.ster, o.health, o.qty, o.fee, o.video, o.photos, d.length, words, o.name.trim() ? 1 : 0];
+  }
+  const cur = () => ({ name:val('f_name'), type:+val('f_type'), age:+val('f_age'), mixed:$('f_mixed').checked, gender:+val('f_gender'), size:+val('f_size'), fur:+val('f_fur'), vacc:+val('f_vacc'), dew:+val('f_dew'), ster:+val('f_ster'), health:+val('f_health'), qty:Math.max(1, +val('f_qty')), fee:+val('f_fee'), video:+val('f_video'), photos:+val('f_photos'), desc:val('f_desc') });
+  const pct = p => Math.round(p * 100) + "%";
+  function tips(o, base) {
+    const tries = [];
+    const t = (label, mod) => { const c = { ...o }; mod(c); const p = score(featuresFrom(c)); if (base - p >= 0.01) tries.push({ label, drop:base - p }); };
+    if (o.photos < 5) t(`Add photos (up to 5). Pets with more photos waited less.`, c => c.photos = 5);
+    if (o.photos === 0) t(`A photo is the single biggest gap: listings with none waited far longer.`, c => c.photos = 1);
+    if (o.desc.length < 250) t(`Write a fuller description (about 250 characters).`, c => c.desc = o.desc + " lorem".repeat(Math.ceil(Math.max(0, 250 - o.desc.length) / 6)));
+    if (o.dew !== 1) t(`If true, mark the pet as dewormed.`, c => c.dew = 1);
+    if (o.video === 0) t(`Add a short video.`, c => c.video = 1);
+    return tries.sort((a, b) => b.drop - a.drop).slice(0, 4);
+  }
+  function update() {
+    if (!M) return;
+    const o = cur(), p = score(featuresFrom(o)), hi = p >= M.p80;
+    $('riskNum').textContent = pct(p); $('riskFlag').textContent = hi ? "Likely to wait: flagged" : "Below the flag line"; $('riskFlag').className = "flag" + (hi ? "" : " ok");
+    $('gaugeDot').style.left = Math.min(98, Math.max(2, p * 100)) + "%";
+    $('gaugeNote').textContent = `Share of similar listings that waited over 100 days: ${pct(p)}. Average listing: ${pct(M.base_rate)}. Flag line: ${pct(M.p80)} (top fifth).`;
+    const ts = tips(o, p), ul = $('tips'); ul.innerHTML = "";
+    if (!ts.length) { const li = document.createElement('li'); li.textContent = "Nothing obvious to change: this listing already has the signals the model likes."; ul.appendChild(li); }
+    ts.forEach(x => { const li = document.createElement('li'); li.textContent = `${x.label} (risk about ${Math.round(x.drop * 100)} points lower)`; ul.appendChild(li); });
+    const base = location.href.split('?')[0].replace(/[^/]*$/, "");
+    const a = { name:o.name, species:o.type === 2 ? "cat" : "dog", age:Math.round(o.age) + " months", days:val('f_days'), photos:o.photos, goal:val('f_goal'), risk:p.toFixed(2), anniv:0 };
+    $('snippet').textContent = `<script src="${base}embed.js"\n` + Object.entries(a).map(([k, v]) => `  data-${k}="${String(v).replace(/"/g, "&quot;")}"`).join("\n") + `></` + `script>`;
+    window.__snippet = { base, a };
+  }
+  document.querySelectorAll('input, select, textarea').forEach(e => e.addEventListener('input', update));
+  $('copyBtn').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('snippet').textContent); $('copyBtn').textContent = "Copied"; setTimeout(() => $('copyBtn').textContent = "Copy snippet", 1500); } catch (e) {} });
+  $('prevBtn').addEventListener('click', () => {
+    const { base, a } = window.__snippet, q = new URLSearchParams({ embed:"1", ...a }), f = document.createElement('iframe');
+    f.src = base + "index.html?" + q; f.title = "Preview"; f.style.cssText = "width:100%;max-width:420px;border:0;height:640px;border-radius:16px"; $('prevBox').innerHTML = ""; $('prevBox').appendChild(f);
+    addEventListener('message', e => { if (e.source === f.contentWindow && e.data && e.data.fgHeight) f.style.height = e.data.fgHeight + "px"; });
+  });
+  $('icsBtn').addEventListener('click', () => {
+    const d = val('f_adopt'); if (!d) return alert("Pick the adoption date first.");
+    const day = d.replace(/-/g, ""), n = val('f_name') || "your pet", uid = "furgood-" + day + "-" + Math.random().toString(36).slice(2, 8) + "@furgood-moments";
+    const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Fur Good Moments//EN", "BEGIN:VEVENT", "UID:" + uid, "DTSTAMP:" + new Date().toISOString().replace(/[-:]|\.\d+/g, ""), "DTSTART;VALUE=DATE:" + day, "RRULE:FREQ=YEARLY",
+      "SUMMARY:" + n + " adoption anniversary", "DESCRIPTION:Post " + n + "'s update and invite followers to celebrate with a gift to the next rescue.", "BEGIN:VALARM", "TRIGGER:-P3D", "ACTION:DISPLAY", "DESCRIPTION:Anniversary in 3 days", "END:VALARM", "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ics], { type:"text/calendar" })); a.download = n + "-anniversary.ics"; a.click();
+  });
+  function gifts() {
+    let g = [], m = {}; try { g = JSON.parse(localStorage.getItem('fg_gifts')) || []; m = JSON.parse(localStorage.getItem('fg_monthly')) || {}; } catch (e) {}
+    const by = {}; g.forEach(x => { (by[x.pet] = by[x.pet] || { n:0, t:0 }); by[x.pet].n++; by[x.pet].t += x.amount; });
+    Object.keys(m).forEach(k => by[k] = by[k] || { n:0, t:0 });
+    const tb = $('giftRows'); tb.innerHTML = "";
+    Object.entries(by).forEach(([k, v]) => { const tr = document.createElement('tr'); [k, v.n, "$" + v.t, m[k] ? "$" + m[k] + "/mo" : "-"].forEach(c => { const td = document.createElement('td'); td.textContent = c; tr.appendChild(td); }); tb.appendChild(tr); });
+    $('giftNote').textContent = Object.keys(by).length ? "Simulated gifts made in this browser. In production this table comes from your payment processor's payout reports." : "No gifts yet. Open the widget demo, make a simulated gift, and come back.";
+  }
+  // ---- photo ranking (same model as the Portrait card) ----
+  let sess = null, ortReady = null;
+  function loadModel() {
+    if (ortReady) return ortReady; const st = $('modelState'); st.textContent = "Photo model: loading…";
+    ortReady = new Promise((ok, no) => { const s = document.createElement('script'); s.src = "ort/ort.wasm.min.js"; s.onload = ok; s.onerror = () => no(new Error("runtime")); document.head.appendChild(s); })
+      .then(() => { ort.env.wasm.wasmPaths = new URL("ort/", location.href).href; ort.env.wasm.numThreads = 1; return ort.InferenceSession.create("models/photo_appeal.onnx", { executionProviders:["wasm"] }); })
+      .then(s => { sess = s; st.textContent = "Photo model: ready (runs on your device)."; return s; })
+      .catch(e => { ortReady = null; st.textContent = "Photo model could not be loaded, so photos can't be ranked right now."; throw e; });
+    return ortReady;
+  }
+  const toTensor = img => { const c = document.createElement('canvas'); c.width = c.height = 224; const g = c.getContext('2d'); g.drawImage(img, 0, 0, 224, 224); const d = g.getImageData(0, 0, 224, 224).data, Mn = [.485,.456,.406], S = [.229,.224,.225], f = new Float32Array(3*224*224);
+    for (let i = 0; i < 224*224; i++) for (let k = 0; k < 3; k++) f[k*224*224 + i] = (d[i*4+k]/255 - Mn[k]) / S[k]; return new ort.Tensor('float32', f, [1,3,224,224]); };
+  const loadImg = file => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = URL.createObjectURL(file); });
+  $('photoIn').addEventListener('change', async e => {
+    const arr = [...e.target.files].slice(0, 8); if (!arr.length) return; $('strip').innerHTML = "";
+    try { await loadModel(); } catch (x) { return; }
+    const sc = []; for (const f of arr) { const img = await loadImg(f); const out = await sess.run({ image:toTensor(img) }); sc.push({ url:img.src, s:out.appeal.data[0] }); }
+    sc.sort((a, b) => b.s - a.s); sc.forEach((x, i) => { const f = document.createElement('figure'); if (!i) f.className = "best"; f.innerHTML = "<img alt=''><figcaption></figcaption>"; f.querySelector('img').src = x.url; f.querySelector('figcaption').textContent = (i ? "#" + (i + 1) : "Best") + " · " + x.s.toFixed(0); $('strip').appendChild(f); });
+    $('f_photos').value = arr.length; update();
+  });
+  fetch('listing_model.json').then(r => r.json()).then(m => {
+    M = m; const walk = (n, x) => { while (n.v === undefined) { const v = x[n.f]; n = (v === null || v === undefined || Number.isNaN(v)) ? (n.d ? n.l : n.r) : (v <= n.t ? n.l : n.r); } return n.v; };
+    score = x => { let z = 0; for (const t of M.trees) z += walk(t, x); return 1 / (1 + Math.exp(-z)); };
+    window.__rescuer = { featuresFrom, score:x => score(x) }; update();
+  });
+  gifts(); addEventListener('focus', gifts);
+})();
+</script>
+</body>
+</html>

@@ -2,17 +2,34 @@
 
 An embeddable widget that turns everyday pet-lover moments into small gifts and sponsor matches for shelters and rescuers. Entry for the Kaggle hackathon PetFinder.my AI Fur Good.
 
-- **Live demo:** https://galbers55.github.io/furgood-moments/ (payments are simulated; all pets are synthetic)
-- **Moments:** gifts offered per pet. A long-stay LightGBM model (AUC 0.775, rescuer-grouped CV) flags pets likely to wait and unlocks a 2x sponsor match.
-- **Portrait card (premium):** ranks a pet owner's photos with a MobileNetV3 + ridge model exported to ONNX. It runs in the browser (fp16 weights, 6 MB; runtime self-hosted), so there is no server cost and photos never leave the device.
-- **Abuse filter:** logistic regression plus rate limit and per-visit cap. Validated on synthetic session logs only; human-mimicking bots mostly evade it (see `notebook/results-v3.md`).
+- **Live demo:** https://galbers55.github.io/furgood-moments/ (payments simulated, all pets synthetic)
+- **Rescuer dashboard:** https://galbers55.github.io/furgood-moments/rescuer.html. Describe a listing, see its long-stay risk, get tips from past data, rank your photos, copy a one-line embed tag, and download an anniversary reminder (.ics).
+
+## Put it on a page
+```html
+<script src="https://galbers55.github.io/furgood-moments/embed.js"
+        data-name="Biscuit" data-species="dog" data-age="14 months"
+        data-days="30" data-photos="3" data-goal="150" data-risk="0.22"></script>
+```
+`data-risk` comes from the dashboard, so no server is needed. The tag inserts an iframe that resizes itself.
+
+## What is inside
+- **Moments:** gifts per pet, a 2x sponsor match on pets flagged as likely to wait, and a simulated **monthly sponsor** option.
+- **Long-stay model:** LightGBM on the Adoption Prediction data. Full model AUC 0.775. A **listing-only** version (fields known when you write a listing) has AUC 0.740 and runs live in the browser as plain JavaScript (`listing_model.json`, 220 trees, 147 KB).
+- **Portrait card (premium):** MobileNetV3 + ridge photo ranker as ONNX (fp16 weights, 6 MB), self-hosted runtime, runs in the browser.
+- **Abuse filter:** logistic regression on simulated sessions, rate limit, per-visit cap. Synthetic validation only.
+- **Sharing:** every share link carries a referral code. Counting visits across people needs a free counter endpoint (for example a Cloudflare Worker). Set `window.FG_COUNTER_URL` to enable it. In this demo nothing is sent.
+
+## Simulated in this demo
+All payments, the sponsor match funds, monthly subscriptions, payouts and the gift table on the dashboard (it reads this browser's own simulated gifts).
 
 ## Layout
-- `index.html`, `models/photo_appeal.onnx`, `risk.json`: static site (no build step, no server). Run locally with `python3 -m http.server`.
-- `notebook/`: the Kaggle notebook and scripts that train and validate the models, with result notes.
+- `index.html`, `rescuer.html`, `embed.js`, `sw.js`: static site, no build step.
+- `models/`, `ort/`: photo model and self-hosted ONNX runtime. `risk.json`, `listing_model.json`: scores for the demo pets and the listing model.
+- `notebook/`: Kaggle notebook and scripts that train and validate every model (`listing_model.py`, `fp16_weights.py`, `botgen.py`, `botfit.py`, results notes).
 
 ## Data and rules
-No requests are made to the live PetFinder.my site. The competition's starter datasets are **not** in this repository; they were used only inside the Kaggle notebook. Built with AI assistance (Claude).
+No requests are made to the live PetFinder.my site. The competition's starter datasets are not in this repository; they were used only inside the Kaggle notebook. Built with AI assistance (Claude).
 
 ## License
 Code: MIT (see LICENSE). Documentation: CC BY 4.0.
