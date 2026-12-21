@@ -4,7 +4,7 @@ An embeddable widget that turns everyday pet-lover moments into small gifts and 
 
 - **Live demo:** https://galbers55.github.io/furgood-moments/ (payments are simulated; all pets are synthetic)
 - **Moments:** gifts offered per pet. A long-stay LightGBM model (AUC 0.775, rescuer-grouped CV) flags pets likely to wait and unlocks a 2x sponsor match.
-- **Portrait card (premium):** ranks a pet owner's photos with a MobileNetV3 + ridge model exported to ONNX. It runs in the browser, so there is no server cost and photos never leave the device.
+- **Portrait card (premium):** ranks a pet owner's photos with a MobileNetV3 + ridge model exported to ONNX. It runs in the browser (fp16 weights, 6 MB; runtime self-hosted), so there is no server cost and photos never leave the device.
 - **Abuse filter:** logistic regression plus rate limit and per-visit cap. Validated on synthetic session logs only; human-mimicking bots mostly evade it (see `notebook/results-v3.md`).
 
 ## Layout

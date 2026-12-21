@@ -4,98 +4,123 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fur Good Moments – widget demo</title>
+<meta name="description" content="Embeddable widget that turns everyday pet-lover moments into small gifts for shelters. Demo with synthetic pets and simulated payments.">
 <style>
-  :root { --ink:#1f2430; --muted:#6b7280; --line:#e5e7eb; --accent:#e8590c; --accent-soft:#fff1e8; --ok:#2f9e44; --warn:#b45309; }
+  :root { --ink:#1d2433; --muted:#667085; --line:#e8eaee; --bg:#faf7f3; --card:#fff; --accent:#e8590c; --accent-d:#c94a07; --accent-soft:#fff1e6; --ok:#2b8a3e; --ok-soft:#ebfbee; --warn:#b45309; --warn-soft:#fff4e6; --r:16px; --shadow:0 1px 2px rgba(16,24,40,.05),0 8px 24px rgba(16,24,40,.06); }
   * { box-sizing:border-box; }
-  body { margin:0; font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; color:var(--ink); background:#f6f7f9; }
-  header.host { background:#fff; border-bottom:1px solid var(--line); padding:14px 24px; }
-  header.host b { font-size:18px; } header.host span { color:var(--muted); margin-left:8px; font-size:13px; }
-  main { max-width:980px; margin:24px auto; padding:0 16px; display:grid; grid-template-columns:1fr 380px; gap:24px; }
-  @media (max-width:840px){ main { grid-template-columns:1fr; } }
-  .listing { background:#fff; border:1px solid var(--line); border-radius:12px; padding:20px; }
-  .listing h1 { margin:0 0 4px; font-size:24px; } .meta { color:var(--muted); font-size:14px; }
-  .pet-photo { width:100%; aspect-ratio:4/3; border-radius:10px; background:#eee; display:block; margin:14px 0; }
+  html { -webkit-text-size-adjust:100%; }
+  body { margin:0; font:16px/1.5 ui-rounded,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  button { font:inherit; color:inherit; }
+  header.host { background:#fff; border-bottom:1px solid var(--line); padding:12px 20px; display:flex; flex-wrap:wrap; gap:4px 12px; align-items:baseline; }
+  header.host b { font-size:17px; } header.host span { color:var(--muted); font-size:13px; }
+  main { max-width:1040px; margin:20px auto 56px; padding:0 16px; display:grid; grid-template-columns:minmax(0,1fr) 400px; gap:24px; align-items:start; }
+  @media (max-width:880px){ main { grid-template-columns:minmax(0,1fr); margin-top:12px; } }
+  .hero { background:var(--card); border-radius:var(--r); box-shadow:var(--shadow); overflow:hidden; }
+  .hero-art { position:relative; aspect-ratio:16/10; background:linear-gradient(160deg,var(--tint,#fdf0e0),#fff); }
+  .hero-art svg { width:100%; height:100%; display:block; }
+  .hero-tag { position:absolute; left:14px; top:14px; display:flex; gap:6px; flex-wrap:wrap; }
+  .chip { display:inline-flex; align-items:center; gap:4px; font-size:12px; font-weight:600; padding:3px 10px; border-radius:999px; background:rgba(255,255,255,.92); border:1px solid var(--line); color:var(--ink); }
+  .chip.warn { background:var(--warn-soft); border-color:#ffd8a8; color:var(--warn); } .chip.ok { background:var(--ok-soft); border-color:#b2f2bb; color:var(--ok); }
+  .hero-body { padding:18px 20px 20px; }
+  .hero-body h1 { margin:0; font-size:28px; letter-spacing:-.01em; } .meta { color:var(--muted); font-size:14px; margin-top:2px; }
+  .hero-body p { margin:12px 0 4px; }
+  .picker-label { font-size:12px; color:var(--muted); margin-top:16px; text-transform:uppercase; letter-spacing:.06em; font-weight:600; }
   .pets { display:flex; gap:8px; margin-top:8px; flex-wrap:wrap; }
-  .pets button { border:1px solid var(--line); background:#fff; border-radius:999px; padding:6px 12px; cursor:pointer; font:inherit; font-size:13px; }
-  .pets button[aria-pressed="true"] { border-color:var(--accent); background:var(--accent-soft); }
-  .fg { background:#fff; border:1px solid var(--line); border-radius:12px; overflow:hidden; align-self:start; }
-  .fg-head { padding:14px 16px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:center; gap:8px; }
-  .fg-tabs { display:flex; border-bottom:1px solid var(--line); }
-  .fg-tabs button { flex:1; border:0; background:none; padding:10px; font:inherit; font-size:14px; cursor:pointer; color:var(--muted); border-bottom:2px solid transparent; }
-  .fg-tabs button[aria-selected="true"] { color:var(--ink); border-bottom-color:var(--accent); font-weight:600; }
-  .fg-body { padding:16px; } .fg-body[hidden] { display:none; }
-  .badge { display:inline-block; font-size:12px; padding:2px 8px; border-radius:999px; background:#fff4e6; color:var(--warn); border:1px solid #ffd8a8; }
-  .badge.low { background:#ebfbee; color:var(--ok); border-color:#b2f2bb; }
-  .moment { border:1px solid var(--line); border-radius:10px; padding:12px; margin-bottom:12px; }
-  .why { color:var(--muted); font-size:13px; }
-  .amounts { display:flex; gap:8px; margin-top:10px; }
-  .btn, .amounts button { border:1px solid var(--accent); background:#fff; color:var(--accent); border-radius:8px; padding:8px 12px; font:inherit; font-weight:600; cursor:pointer; }
-  .btn:hover, .amounts button:hover { background:var(--accent-soft); }
-  .btn.primary { background:var(--accent); color:#fff; } .btn.primary:hover { background:#d9480f; }
-  .btn[disabled] { opacity:.5; cursor:default; }
-  .progress { height:8px; background:#f1f3f5; border-radius:99px; overflow:hidden; margin:6px 0 2px; }
-  .progress > div { height:100%; background:var(--ok); width:0; transition:width .4s; }
+  .pets button { border:1px solid var(--line); background:#fff; border-radius:999px; padding:8px 14px; min-height:44px; cursor:pointer; font-size:14px; }
+  .pets button[aria-pressed="true"] { border-color:var(--accent); background:var(--accent-soft); font-weight:600; }
+  .fg { background:var(--card); border-radius:var(--r); box-shadow:var(--shadow); overflow:hidden; position:sticky; top:12px; }
+  @media (max-width:880px){ .fg { position:static; } }
+  .fg-head { padding:16px 18px 12px; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .fg-head b { font-size:17px; } .fg-total { font-size:13px; color:var(--muted); background:#f4f5f7; padding:3px 10px; border-radius:999px; }
+  .fg-tabs { display:flex; margin:0 18px; background:#f4f5f7; border-radius:12px; padding:4px; }
+  .fg-tabs button { flex:1; border:0; background:none; padding:9px; min-height:44px; border-radius:9px; cursor:pointer; color:var(--muted); font-size:14px; }
+  .fg-tabs button[aria-selected="true"] { background:#fff; color:var(--ink); font-weight:600; box-shadow:0 1px 3px rgba(16,24,40,.12); }
+  .fg-body { padding:16px 18px 18px; } .fg-body[hidden] { display:none; }
+  .goal { display:flex; align-items:center; gap:14px; background:var(--bg); border-radius:14px; padding:12px 14px; margin-bottom:14px; }
+  .ring { width:64px; height:64px; flex:none; }
+  .ring circle { fill:none; stroke-width:8; } .ring .bg { stroke:#ece6dd; } .ring .fg-arc { stroke:var(--ok); stroke-linecap:round; transition:stroke-dashoffset .6s ease; transform:rotate(-90deg); transform-origin:50% 50%; }
+  .ring text { font-size:15px; font-weight:700; fill:var(--ink); text-anchor:middle; dominant-baseline:central; }
+  .goal-text b { display:block; font-size:15px; } .goal-text span { font-size:13px; color:var(--muted); }
+  .moment { border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:12px; }
+  .moment.primary { border-color:#ffd0b0; background:linear-gradient(180deg,var(--accent-soft),#fff 70%); }
+  .moment h3 { margin:0; font-size:15px; } .why { color:var(--muted); font-size:13px; margin-top:2px; }
+  .match-badge { display:inline-block; margin-left:6px; font-size:11px; font-weight:700; color:#fff; background:var(--ok); border-radius:999px; padding:1px 8px; vertical-align:middle; }
+  .amts { display:flex; gap:8px; margin-top:12px; }
+  .amts button { flex:1; border:1.5px solid var(--line); background:#fff; border-radius:12px; min-height:48px; font-weight:700; font-size:16px; cursor:pointer; transition:transform .08s, border-color .15s; }
+  .amts button:active { transform:scale(.97); }
+  .amts button[aria-pressed="true"] { border-color:var(--accent); background:var(--accent-soft); color:var(--accent-d); }
+  .give { width:100%; margin-top:10px; }
+  .btn { border:1.5px solid var(--accent); background:#fff; color:var(--accent-d); border-radius:12px; min-height:48px; padding:0 16px; font-weight:700; cursor:pointer; }
+  .btn:hover { background:var(--accent-soft); } .btn.primary { background:var(--accent); color:#fff; } .btn.primary:hover { background:var(--accent-d); }
+  .btn:focus-visible, .amts button:focus-visible, .pets button:focus-visible, .fg-tabs button:focus-visible, input:focus-visible { outline:3px solid #74c0fc; outline-offset:2px; }
   .small { font-size:12px; color:var(--muted); }
   .hp { position:absolute; left:-9999px; }
-  canvas#card { width:100%; border-radius:10px; border:1px solid var(--line); display:block; margin:10px 0; }
-  .ranks { display:grid; grid-template-columns:repeat(auto-fill,minmax(88px,1fr)); gap:8px; margin:10px 0; }
-  .ranks figure { margin:0; border:2px solid var(--line); border-radius:8px; overflow:hidden; font-size:12px; text-align:center; background:#fafafa; }
-  .ranks figure.best { border-color:var(--ok); }
-  .ranks img { width:100%; height:80px; object-fit:cover; display:block; }
-  .notice { font-size:12px; color:var(--muted); border-top:1px solid var(--line); padding:10px 16px; background:#fafafa; }
-  .toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:var(--ink); color:#fff; padding:10px 16px; border-radius:8px; font-size:14px; opacity:0; transition:opacity .2s; pointer-events:none; }
-  .toast.show { opacity:1; }
-  dialog { border:1px solid var(--line); border-radius:12px; padding:20px; max-width:360px; }
-  dialog::backdrop { background:rgba(0,0,0,.35); }
-  dialog menu { display:flex; gap:8px; justify-content:flex-end; padding:0; margin:16px 0 0; }
+  .drop { display:block; border:2px dashed #d0d5dd; border-radius:14px; padding:18px; text-align:center; cursor:pointer; background:#fcfcfd; }
+  .drop:hover { border-color:var(--accent); background:var(--accent-soft); } .drop input { display:none; } .drop b { display:block; }
+  .compare { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:12px 0 4px; }
+  .compare figure { margin:0; border:2px solid var(--line); border-radius:12px; overflow:hidden; background:#fafafa; text-align:center; font-size:12px; }
+  .compare figure.best { border-color:var(--ok); } .compare img { width:100%; height:130px; object-fit:cover; display:block; } .compare figcaption { padding:6px; font-weight:600; }
+  .ranks { display:flex; gap:6px; overflow-x:auto; margin:8px 0; padding-bottom:2px; }
+  .ranks figure { margin:0; flex:none; width:64px; text-align:center; font-size:11px; color:var(--muted); } .ranks img { width:64px; height:64px; object-fit:cover; border-radius:8px; display:block; }
+  canvas#card { width:100%; border-radius:14px; box-shadow:var(--shadow); display:block; margin:12px 0; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; } .row .btn { flex:1; min-width:120px; }
+  .notice { font-size:12px; color:var(--muted); border-top:1px solid var(--line); padding:12px 18px; background:#fcfcfd; }
+  .toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%) translateY(10px); background:var(--ink); color:#fff; padding:12px 18px; border-radius:12px; font-size:14px; opacity:0; transition:opacity .2s, transform .2s; pointer-events:none; max-width:92vw; text-align:center; }
+  .toast.show { opacity:1; transform:translateX(-50%); }
+  dialog { border:0; border-radius:16px; padding:22px; max-width:360px; width:92vw; box-shadow:0 24px 64px rgba(16,24,40,.3); }
+  dialog::backdrop { background:rgba(16,24,40,.45); } dialog menu { display:flex; gap:8px; justify-content:flex-end; padding:0; margin:18px 0 0; }
+  @media (prefers-reduced-motion:reduce){ *{ transition:none !important; } }
 </style>
 </head>
 <body>
-<header class="host"><b>Demo shelter listing page</b><span>Test page with synthetic pets. Not PetFinder.my.</span></header>
+<header class="host"><b>Demo shelter listing page</b><span>Synthetic pets and simulated payments. Not PetFinder.my.</span></header>
 
 <main>
-  <section class="listing" aria-label="Pet listing">
-    <h1 id="petName"></h1>
-    <div class="meta" id="petMeta"></div>
-    <svg class="pet-photo" id="petPhoto" viewBox="0 0 400 300" role="img" aria-label="Illustration of the pet"></svg>
-    <p id="petBio"></p>
-    <div class="small">Switch synthetic pet:</div>
-    <div class="pets" id="petPicker"></div>
+  <section class="hero" aria-label="Pet listing">
+    <div class="hero-art" id="heroArt"><div class="hero-tag" id="heroTags"></div><div id="petPhoto" role="img" aria-label="Illustration of the pet" style="width:100%;height:100%"></div></div>
+    <div class="hero-body">
+      <h1 id="petName"></h1><div class="meta" id="petMeta"></div>
+      <p id="petBio"></p>
+      <div class="picker-label">Switch synthetic pet</div>
+      <div class="pets" id="petPicker"></div>
+    </div>
   </section>
 
   <!-- ===== The embeddable widget ===== -->
   <aside class="fg" id="fgWidget" aria-label="Fur Good Moments">
-    <div class="fg-head"><b>🐾 Help <span data-pet-name></span> today</b><span class="small" id="fgTotal">$0 this visit</span></div>
+    <div class="fg-head"><b>🐾 Help <span data-pet-name></span> today</b><span class="fg-total" id="fgTotal">$0 this visit</span></div>
     <div class="fg-tabs" role="tablist">
       <button role="tab" aria-selected="true" data-tab="moments">Moments</button>
       <button role="tab" aria-selected="false" data-tab="portrait">Portrait card</button>
     </div>
 
     <div class="fg-body" data-panel="moments">
-      <div id="riskLine" style="margin-bottom:8px"></div>
-      <div class="small">Sponsor match for <span data-pet-name></span>'s vet fund</div>
-      <div class="progress"><div id="matchBar"></div></div>
-      <div class="small" id="matchText"></div>
-      <div id="momentList" style="margin-top:12px"></div>
+      <div class="goal">
+        <svg class="ring" viewBox="0 0 80 80" aria-hidden="true"><circle class="bg" cx="40" cy="40" r="32"/><circle class="fg-arc" id="ringArc" cx="40" cy="40" r="32" stroke-dasharray="201.06" stroke-dashoffset="201.06"/><text x="40" y="41" id="ringTxt">0%</text></svg>
+        <div class="goal-text"><b id="matchText"></b><span>Vet fund goal for <span data-pet-name></span>. Sponsors match gifts on pets the model flags.</span></div>
+      </div>
+      <div id="momentList"></div>
     </div>
 
     <div class="fg-body" data-panel="portrait" hidden>
-      <p style="margin-top:0">Pick your favourite photo of <b>your own</b> pet. We rank your shots on your device, and nothing is uploaded. The card is free as a preview, and the HD card is $3. All of it goes to <span data-pet-name></span>'s shelter.</p>
-      <input type="file" id="photoIn" accept="image/*" multiple>
-      <div class="small" id="modelState" style="margin-top:6px">Photo model: not loaded yet.</div>
+      <p style="margin:0 0 12px">Pick the best photo of <b>your own</b> pet. We rank your shots on your device, and nothing is uploaded. The preview is free, the HD card is $3, and it all goes to <span data-pet-name></span>'s shelter.</p>
+      <label class="drop"><input type="file" id="photoIn" accept="image/*" multiple><b>Choose 2 to 8 photos</b><span class="small">JPG or PNG. Stays on your device.</span></label>
+      <div class="small" id="modelState" style="margin-top:8px">Photo model: loads when you pick photos.</div>
+      <div id="compare" class="compare" hidden></div>
       <div id="ranks" class="ranks"></div>
-      <canvas id="card" width="600" height="750" hidden></canvas>
+      <canvas id="card" width="600" height="800" hidden></canvas>
       <div id="scoreBox" hidden>
         <div class="small" id="scoreNote"></div>
-        <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap">
+        <div class="row" style="margin-top:12px">
           <button class="btn" id="dlFree">Download preview</button>
+          <button class="btn" id="shareBtn">Share</button>
           <button class="btn primary" id="buyHd">Unlock HD · $3</button>
         </div>
       </div>
     </div>
 
     <form class="hp" aria-hidden="true"><input id="hpField" tabindex="-1" autocomplete="off"></form>
-    <div class="notice">Prototype. Payments are simulated and no card details are collected. Risk and photo scores come from models trained on PetFinder.my's public Kaggle datasets.</div>
+    <div class="notice">Prototype. Payments are simulated and no card details are collected. Scores come from models trained on PetFinder.my's public Kaggle datasets. Open source (MIT).</div>
   </aside>
 </main>
 
@@ -105,7 +130,7 @@
   <p class="small">No real payment is taken.</p>
   <menu><button class="btn" id="coCancel">Cancel</button><button class="btn primary" id="coOk">Confirm</button></menu>
 </dialog>
-<div class="toast" id="toast" role="status"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
 (() => {
@@ -122,28 +147,29 @@
  "auc": 0.772
 };
   const PETS = [
-    { id:1, name:"Mochi", species:"cat", age:"2 yrs", days:41,  color:"#f4a261", goal:150, bio:"Mochi loves sunny windowsills and chin scratches. Vaccinated and sterilised.", photos:4 },
-    { id:2, name:"Bobo",  species:"dog", age:"6 yrs", days:212, color:"#8d6e63", goal:300, bio:"Bobo is a gentle senior who has waited a long time. Dewormed, needs dental care.", photos:1 },
-    { id:3, name:"Kiki",  species:"cat", age:"4 mos", days:9,   color:"#adb5bd", goal:80,  bio:"Kiki is a curious kitten with a loud purr. First vaccine done.", photos:5 },
-    { id:4, name:"Pip",   species:"dog", age:"1.5 yrs", days:60, color:"#e9c46a", goal:120, bio:"Pip is playful and friendly. His listing has no photo yet.", photos:0 },
-    { id:5, name:"Rusty", species:"dog", age:"3 yrs", days:365, color:"#c2703d", goal:200, bio:"Rusty was adopted one year ago today! His rescuer and followers are celebrating by funding the next rescue.", photos:3, anniversary:true },
+    { id:1, name:"Mochi", species:"cat", age:"2 yrs", days:41,  color:"#f0a35e", tint:"#fdeede", patch:"#fff", goal:150, bio:"Mochi loves sunny windowsills and chin scratches. Vaccinated and sterilised.", photos:4 },
+    { id:2, name:"Bobo",  species:"dog", age:"6 yrs", days:212, color:"#a67c5b", tint:"#f1e7dc", patch:"#e9d8c4", goal:300, bio:"Bobo is a gentle senior who has waited a long time. Dewormed, needs dental care.", photos:1 },
+    { id:3, name:"Kiki",  species:"cat", age:"4 mos", days:9,   color:"#a9b4c2", tint:"#e9eef5", patch:"#fff", goal:80,  bio:"Kiki is a curious kitten with a loud purr. First vaccine done.", photos:5 },
+    { id:4, name:"Pip",   species:"dog", age:"1.5 yrs", days:60, color:"#e5b84b", tint:"#fbf1d3", patch:"#fff", goal:120, bio:"Pip is playful and friendly. His listing has no photo yet.", photos:0 },
+    { id:5, name:"Rusty", species:"dog", age:"3 yrs", days:365, color:"#c2703d", tint:"#f7e4d6", patch:"#f2c9a5", goal:200, bio:"Rusty was adopted one year ago today! His rescuer and followers are celebrating by funding the next rescue.", photos:3, anniversary:true },
   ];
-  const state = { pet: PETS[0], raised:{}, total:0, gifts:[], loadedAt:Date.now() };
+  const state = { pet: PETS[0], raised:{}, total:0, gifts:[], loadedAt:Date.now(), pick:{} };
   PETS.forEach(p => state.raised[p.id] = Math.round(p.goal * (p.id === 2 ? 0.35 : 0.15)));
+  const $ = id => document.getElementById(id);
   const risk = p => RISK.risk[p.name];
   const highRisk = p => risk(p) !== undefined && risk(p) >= RISK.threshold;
 
   function momentsFor(p) {
     const m = [];
-    if (p.anniversary) m.push({ title:`🎉 ${p.name}'s adoption anniversary`, why:"For his rescuer and followers: celebrate with a gift to the next rescue.", amounts:[2,5,10], score:.9 });
-    if (highRisk(p)) m.push({ title:`⏳ ${p.name} is likely to wait`, why:"Our model flags pets like this as most likely to wait over 100 days. Sponsors match gifts 2x.", amounts:[1,3,5], score:.8, match:true });
-    if (p.photos === 0) m.push({ title:`📷 ${p.name} needs a photo`, why:"Pets listed without photos wait much longer in PetFinder's data. A $2 gift pays for a rescuer's photo session.", amounts:[2,4], score:.7 });
-    m.push({ title:`📸 Share ${p.name} and chip in`, why:"A $1 gift with every share helps the vet fund.", amounts:[1,2,5], score:.6 });
-    m.push({ title:`🍲 Buy ${p.name} a meal`, why:`A day of food for a ${p.species} costs about $2.`, amounts:[2,4,6], score:.5 });
+    if (p.anniversary) m.push({ key:"ann", title:`🎉 ${p.name}'s adoption anniversary`, why:"For his rescuer and followers: celebrate with a gift to the next rescue.", amounts:[2,5,10], score:.9 });
+    if (highRisk(p)) m.push({ key:"risk", title:`⏳ ${p.name} is likely to wait`, why:"Our model flags pets like this as most likely to wait over 100 days.", amounts:[1,3,5], score:.8, match:true });
+    if (p.photos === 0) m.push({ key:"photo", title:`📷 ${p.name} needs a photo`, why:"Pets listed without photos wait much longer in PetFinder's data. $2 pays for a rescuer's photo session.", amounts:[2,4], score:.7 });
+    m.push({ key:"share", title:`📸 Share ${p.name} and chip in`, why:"A $1 gift with every share helps the vet fund.", amounts:[1,2,5], score:.6 });
+    m.push({ key:"meal", title:`🍲 Buy ${p.name} a meal`, why:`A day of food for a ${p.species} costs about $2.`, amounts:[2,4,6], score:.5 });
     return m.sort((a,b) => b.score - a.score);
   }
 
-  // ---- Abuse guard: trained logistic model (Kaggle notebook, section 5) + rate limit + visit cap ----
+  // ---- Abuse guard: trained logistic model (Kaggle notebook, section 4) + rate limit + visit cap ----
   // The model is scored in the browser on interaction features. Validated on SYNTHETIC session logs only (see notebook).
   const BOT = {
  "feats": [
@@ -205,7 +231,7 @@
   addEventListener('pointermove', () => sig.moves++, { passive:true });
   ['pointerdown','touchmove','keydown'].forEach(ev => addEventListener(ev, () => sig.scrolled = true, { passive:true }));   // taps and key presses count as real interaction for touch users (no mouse moves)
   addEventListener('scroll', () => sig.scrolled = true, { passive:true });
-  document.getElementById('hpField').addEventListener('input', () => {});
+  $('hpField').addEventListener('input', () => {});
   function botScore(s) {   // s: {first, gaps[], mps, scroll, paste, headless, amt[], hp} in seconds
     const g = (s.gaps.length ? s.gaps : [60]).map(x => x*1000), a = s.amt, mean = x => x.reduce((p,c) => p+c, 0)/x.length;
     const gm = mean(g), cv = g.length > 1 ? Math.sqrt(mean(g.map(x => (x-gm)**2)))/(gm+1e-6) : .5;
@@ -218,7 +244,7 @@
     const now = Date.now(), t = state.gifts.map(g => g.t), amts = state.gifts.map(g => g.a).concat(amount);
     const s = { first:(t.length ? (t[0]-state.loadedAt) : (now-state.loadedAt))/1000, gaps:t.concat(now).slice(1).map((x,i) => (x-t.concat(now)[i])/1000),
                 mps:sig.moves/Math.max(1,(now-state.loadedAt)/1000), scroll:sig.scrolled, paste:sig.paste, headless:!!navigator.webdriver, amt:amts,
-                hp:document.getElementById('hpField').value ? 1 : 0 };
+                hp:$('hpField').value ? 1 : 0 };
     if (botScore(s) >= BOT.block_threshold) return "This visit looks automated, so we paused it. If you are a person, please reload and try again.";
     const recent = state.gifts.filter(g => now - g.t < 60000);
     if (recent.length >= 4) return "That's a lot of gifts in a minute. Please wait a little.";
@@ -227,36 +253,33 @@
   }
   function checkout(text) {
     return new Promise(res => {
-      const d = document.getElementById('checkout'); document.getElementById('coText').textContent = text;
+      const d = $('checkout'); $('coText').textContent = text;
       const done = v => { d.close(); res(v); };
-      document.getElementById('coOk').onclick = () => done(true);
-      document.getElementById('coCancel').onclick = () => done(false);
+      $('coOk').onclick = () => done(true); $('coCancel').onclick = () => done(false);
       d.showModal();
     });
   }
   async function give(amount, m) {
     const why = blocked(amount); if (why) return toast(why);
-    if (!await checkout(`${m.title}: $${amount}`)) return;
+    if (!await checkout(`${m.title.replace(/^\S+\s/, "")}: $${amount}`)) return;
     const p = state.pet, bonus = m.match ? amount : 0;
     state.raised[p.id] += amount + bonus; state.total += amount + bonus; state.gifts.push({ t:Date.now(), a:amount });
     render(); toast(bonus ? `Thank you! $${amount} + $${bonus} sponsor match for ${p.name}.` : `Thank you! $${amount} for ${p.name}.`);
   }
 
-  // ---- Portrait card: MobileNetV3 + ridge head (ONNX), runs in this browser ----
+  // ---- Portrait card: MobileNetV3 + ridge head (ONNX), runs in this browser. Runtime and model are self-hosted ----
   let sess = null, ortReady = null;
   function loadModel() {
     if (ortReady) return ortReady;
-    const st = document.getElementById('modelState');
-    st.textContent = "Photo model: loading…";
+    const st = $('modelState'); st.textContent = "Photo model: loading (first time only, about 17 MB)…";
     ortReady = new Promise((ok, no) => {
-      const s = document.createElement('script');
-      s.src = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js"; s.onload = ok; s.onerror = () => no(new Error("runtime"));
-      document.head.appendChild(s);
-    }).then(() => { ort.env.wasm.wasmPaths = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/"; return ort.InferenceSession.create("models/photo_appeal.onnx"); })
+      const s = document.createElement('script'); s.src = "ort/ort.wasm.min.js"; s.onload = ok; s.onerror = () => no(new Error("runtime")); document.head.appendChild(s);
+    }).then(() => { ort.env.wasm.wasmPaths = new URL("ort/", location.href).href; ort.env.wasm.numThreads = 1; return ort.InferenceSession.create("models/photo_appeal.onnx", { executionProviders:["wasm"] }); })
       .then(s => { sess = s; st.textContent = "Photo model: ready (runs on your device)."; return s; })
       .catch(e => { ortReady = null; st.textContent = "Photo model could not be loaded, so photos can't be ranked right now."; throw e; });
     return ortReady;
   }
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});   // caches the model and runtime after first load
   function toTensor(img) {
     const c = document.createElement('canvas'); c.width = c.height = 224;
     const g = c.getContext('2d'); g.drawImage(img, 0, 0, 224, 224);
@@ -267,72 +290,106 @@
   }
   const loadImg = file => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = URL.createObjectURL(file); });
   let best = null;
+  const fig = (cls, url, cap) => { const f = document.createElement('figure'); if (cls) f.className = cls; f.innerHTML = `<img alt=""><figcaption></figcaption>`; f.querySelector('img').src = url; f.querySelector('figcaption').textContent = cap; return f; };
   async function onPhotos(files) {
     const arr = [...files].slice(0, 8); if (!arr.length) return;
-    const ranks = document.getElementById('ranks'); ranks.innerHTML = "";
+    $('ranks').innerHTML = ""; $('compare').innerHTML = "";
     try { await loadModel(); } catch (e) { return; }
     const scored = [];
     for (const f of arr) { const img = await loadImg(f); const out = await sess.run({ image: toTensor(img) }); scored.push({ img, score: out.appeal.data[0], url: img.src }); }
-    scored.sort((a,b) => b.score - a.score);
-    scored.forEach((s,i) => { const fg = document.createElement('figure'); if (!i) fg.className = "best"; fg.innerHTML = `<img alt=""><figcaption></figcaption>`; fg.querySelector('img').src = s.url; fg.querySelector('figcaption').textContent = i ? `#${i+1} · ${s.score.toFixed(0)}` : `Best · ${s.score.toFixed(0)}`; ranks.appendChild(fg); });
-    best = scored[0].img; drawCard(best, false);
-    document.getElementById('card').hidden = false; document.getElementById('scoreBox').hidden = false;
-    document.getElementById('scoreNote').textContent = scored.length > 1
+    const first = scored[0]; scored.sort((a,b) => b.score - a.score);
+    if (scored.length > 1) {
+      $('compare').hidden = false;
+      $('compare').append(fig("", first.url, `Your first photo · ${first.score.toFixed(0)}`), fig("best", scored[0].url, `Best pick · ${scored[0].score.toFixed(0)}`));
+      scored.slice(1).forEach((s,i) => $('ranks').appendChild(fig("", s.url, `#${i+2} · ${s.score.toFixed(0)}`)));
+    }
+    best = scored[0].img; drawTo(canvas, 600, 800, best, false);
+    canvas.hidden = false; $('scoreBox').hidden = false;
+    $('scoreNote').textContent = scored.length > 1
       ? "Ranked by a model trained on 9,912 PetFinder.my photos. The ranking is a guide: it separates strong and weak photos about 3 times in 4, but it is not exact."
       : "Add more photos to see which one the model ranks best.";
   }
-  const canvas = document.getElementById('card'), ctx = canvas.getContext('2d');
-  function drawCard(img, hd) {
-    const W = canvas.width, H = canvas.height; ctx.fillStyle = "#fff7f0"; ctx.fillRect(0,0,W,H);
-    const pad = 36, ph = H - 220, sc = Math.max((W-2*pad)/img.width, ph/img.height), sw = (W-2*pad)/sc, sh = ph/sc;
-    ctx.save(); ctx.beginPath(); ctx.roundRect(pad, pad, W-2*pad, ph, 24); ctx.clip();
-    ctx.drawImage(img, (img.width-sw)/2, (img.height-sh)/2, sw, sh, pad, pad, W-2*pad, ph); ctx.restore();
-    ctx.fillStyle = "#1f2430"; ctx.font = "bold 40px system-ui"; ctx.fillText("Proud pet parent 🐾", pad, H-130);
-    ctx.font = "22px system-ui"; ctx.fillStyle = "#6b7280"; ctx.fillText(`This card helped feed ${state.pet.name} at the shelter.`, pad, H-90); ctx.fillText("Make yours · Fur Good Moments", pad, H-58);
-    if (!hd) { ctx.save(); ctx.globalAlpha = .25; ctx.fillStyle = "#e8590c"; ctx.font = "bold 64px system-ui"; ctx.translate(W/2, ph/2+pad); ctx.rotate(-0.4); ctx.textAlign = "center"; ctx.fillText("PREVIEW", 0, 0); ctx.restore(); }
+  const canvas = $('card');
+  function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r); c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath(); }
+  function drawTo(cv, W, H, img, hd) {
+    cv.width = W; cv.height = H; const c = cv.getContext('2d'), k = W/600, p = state.pet;
+    const g = c.createLinearGradient(0,0,0,H); g.addColorStop(0, p.tint); g.addColorStop(1, "#fff"); c.fillStyle = g; c.fillRect(0,0,W,H);
+    const pad = 34*k, ph = 520*k, w = W-2*pad, sc = Math.max(w/img.width, ph/img.height), sw = w/sc, sh = ph/sc;
+    c.save(); c.shadowColor = "rgba(0,0,0,.18)"; c.shadowBlur = 24*k; c.shadowOffsetY = 8*k; c.fillStyle = "#fff"; rr(c, pad, pad, w, ph, 28*k); c.fill(); c.restore();
+    c.save(); rr(c, pad, pad, w, ph, 28*k); c.clip(); c.drawImage(img, (img.width-sw)/2, (img.height-sh)/2, sw, sh, pad, pad, w, ph); c.restore();
+    c.fillStyle = "#1d2433"; c.font = `800 ${40*k}px ui-rounded,system-ui,sans-serif`; c.fillText("Proud pet parent 🐾", pad, pad+ph+62*k);
+    c.fillStyle = "#667085"; c.font = `${22*k}px ui-rounded,system-ui,sans-serif`;
+    c.fillText(`This card helped feed ${p.name} at the demo shelter.`, pad, pad+ph+100*k);
+    c.fillStyle = "#e8590c"; c.font = `700 ${20*k}px ui-rounded,system-ui,sans-serif`; c.fillText("Make yours · Fur Good Moments", pad, pad+ph+138*k);
+    if (!hd) { c.save(); c.globalAlpha = .28; c.fillStyle = "#e8590c"; c.font = `800 ${74*k}px system-ui`; c.translate(W/2, pad+ph/2); c.rotate(-0.4); c.textAlign = "center"; c.fillText("PREVIEW", 0, 0); c.restore(); }
   }
-  const save = n => { const a = document.createElement('a'); a.download = n; a.href = canvas.toDataURL('image/png'); a.click(); };
-  document.getElementById('photoIn').addEventListener('change', e => onPhotos(e.target.files));
-  document.getElementById('dlFree').addEventListener('click', () => save('pet-card-preview.png'));
-  document.getElementById('buyHd').addEventListener('click', async () => {
+  const saveCv = (cv, n) => { const a = document.createElement('a'); a.download = n; a.href = cv.toDataURL('image/png'); a.click(); };
+  $('photoIn').addEventListener('change', e => onPhotos(e.target.files));
+  $('dlFree').addEventListener('click', () => saveCv(canvas, 'pet-card-preview.png'));
+  $('shareBtn').addEventListener('click', async () => {
+    const blob = await new Promise(r => canvas.toBlob(r, 'image/png')), file = new File([blob], 'pet-card.png', { type:'image/png' });
+    const data = { title:"Fur Good Moments", text:`Meet ${state.pet.name}`, url:location.href.split('?')[0] };
+    try { if (navigator.canShare && navigator.canShare({ files:[file] })) await navigator.share({ ...data, files:[file] }); else if (navigator.share) await navigator.share(data); else { await navigator.clipboard.writeText(data.url); toast("Link copied. Share it with a friend."); } } catch (e) {}
+  });
+  $('buyHd').addEventListener('click', async () => {
     if (!best) return; const why = blocked(3); if (why) return toast(why);
     if (!await checkout(`HD portrait card: $3, all to ${state.pet.name}'s shelter.`)) return;
     state.raised[state.pet.id] += 3; state.total += 3; state.gifts.push({ t:Date.now(), a:3 }); render();
-    drawCard(best, true); save('pet-card-hd.png'); drawCard(best, false); toast("Thank you! Your HD card is downloading.");
+    const big = document.createElement('canvas'); drawTo(big, 1200, 1600, best, true); saveCv(big, 'pet-card-hd.png'); toast("Thank you! Your HD card is downloading.");
   });
 
   // ---- Rendering ----
-  const svg = p => { const ear = p.species === "cat" ? `<polygon points="150,110 165,60 190,105" fill="${p.color}"/><polygon points="250,110 235,60 210,105" fill="${p.color}"/>` : `<ellipse cx="148" cy="125" rx="22" ry="45" fill="${p.color}" opacity=".8"/><ellipse cx="252" cy="125" rx="22" ry="45" fill="${p.color}" opacity=".8"/>`;
-    return `<rect width="400" height="300" fill="#fdf6ec"/>${ear}<circle cx="200" cy="160" r="70" fill="${p.color}"/><circle cx="175" cy="150" r="8" fill="#222"/><circle cx="225" cy="150" r="8" fill="#222"/><ellipse cx="200" cy="178" rx="10" ry="7" fill="#333"/><text x="200" y="285" text-anchor="middle" font-size="14" fill="#999">${p.photos ? "illustration" : "no photo yet"}</text>`; };
+  function petSvg(p) {
+    const c = p.color, patch = p.patch, cat = p.species === "cat", dark = "#2a2a33";
+    const ears = cat
+      ? `<path d="M118 112 L132 40 L186 92 Z" fill="${c}"/><path d="M282 112 L268 40 L214 92 Z" fill="${c}"/><path d="M134 88 L140 58 L168 86 Z" fill="#f4b6b6"/><path d="M266 88 L260 58 L232 86 Z" fill="#f4b6b6"/>`
+      : `<path d="M108 80 C70 80 66 170 96 188 C122 176 130 120 128 90 Z" fill="${p.patch === "#fff" ? "#c98f3a" : "#7a5638"}"/><path d="M292 80 C330 80 334 170 304 188 C278 176 270 120 272 90 Z" fill="${p.patch === "#fff" ? "#c98f3a" : "#7a5638"}"/>`;
+    const whisk = cat ? `<g stroke="#8b8f98" stroke-width="2" stroke-linecap="round"><path d="M150 168 L96 160"/><path d="M150 176 L98 184"/><path d="M250 168 L304 160"/><path d="M250 176 L302 184"/></g>` : "";
+    const muzzle = `<ellipse cx="200" cy="178" rx="${cat ? 34 : 44}" ry="${cat ? 24 : 32}" fill="${patch}" opacity="${cat ? .55 : .95}"/>`;
+    const nose = cat ? `<path d="M192 166 h16 l-8 10 Z" fill="#e58f9b"/>` : `<ellipse cx="200" cy="166" rx="15" ry="10" fill="${dark}"/><path d="M200 176 v10 M200 186 q-12 10 -22 2 M200 186 q12 10 22 2" stroke="${dark}" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+    const eyes = [-1,1].map(s => `<ellipse cx="${200+s*42}" cy="140" rx="12" ry="${cat ? 14 : 12}" fill="${dark}"/><circle cx="${200+s*42+4}" cy="135" r="4.5" fill="#fff"/>`).join("");
+    const mark = p.name === "Mochi" ? `<ellipse cx="200" cy="98" rx="22" ry="12" fill="${patch}" opacity=".9"/>` : p.name === "Bobo" ? `<ellipse cx="152" cy="132" rx="26" ry="30" fill="#6e4d36" opacity=".55"/>` : p.name === "Kiki" ? `<path d="M186 86 v18 M200 82 v22 M214 86 v18" stroke="#7d8896" stroke-width="5" stroke-linecap="round"/>` : p.name === "Rusty" ? `<path d="M200 70 q-14 30 0 48" stroke="${patch}" stroke-width="16" stroke-linecap="round" fill="none"/>` : "";
+    const collar = `<path d="M142 232 Q200 262 258 232" stroke="#e8590c" stroke-width="12" fill="none" stroke-linecap="round"/><circle cx="200" cy="256" r="9" fill="#ffd43b" stroke="#e8a900" stroke-width="2"/>`;
+    return `<svg viewBox="0 8 400 272" preserveAspectRatio="xMidYMax meet" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%"><defs><radialGradient id="fur${p.id}" cx="40%" cy="30%" r="80%"><stop offset="0" stop-color="${c}"/><stop offset="1" stop-color="${c}" stop-opacity=".82"/></radialGradient></defs>
+      <ellipse cx="200" cy="246" rx="120" ry="12" fill="#000" opacity=".07"/>${ears}<ellipse cx="200" cy="205" rx="92" ry="68" fill="${c}"/><circle cx="200" cy="145" r="84" fill="url(#fur${p.id})"/>${mark}${muzzle}${eyes}${nose}${whisk}${collar}</svg>`;
+  }
   function render() {
-    const p = state.pet;
-    document.getElementById('petName').textContent = p.name;
-    document.getElementById('petMeta').textContent = `${p.species === "cat" ? "Cat" : "Dog"} · ${p.age} · listed ${p.days} days · ${p.photos} photo${p.photos === 1 ? "" : "s"}`;
-    document.getElementById('petBio').textContent = p.bio; document.getElementById('petPhoto').innerHTML = svg(p);
+    const p = state.pet, r = risk(p);
+    $('heroArt').style.setProperty('--tint', p.tint);
+    $('petName').textContent = p.name;
+    $('petMeta').textContent = `${p.species === "cat" ? "Cat" : "Dog"} · ${p.age} · listed ${p.days} days · ${p.photos} photo${p.photos === 1 ? "" : "s"}`;
+    $('petBio').textContent = p.bio; $('petPhoto').innerHTML = petSvg(p);
+    const tags = $('heroTags'); tags.innerHTML = "";
+    const addTag = (t, cls) => { const s = document.createElement('span'); s.className = "chip " + (cls || ""); s.textContent = t; tags.appendChild(s); };
+    addTag(`${p.days} days listed`);
+    if (r !== undefined) addTag(highRisk(p) ? `Likely to wait · ${Math.round(r*100)}% risk` : `${Math.round(r*100)}% risk of a long wait`, highRisk(p) ? "warn" : "ok");
+    if (p.photos === 0) addTag("No photo yet", "warn");
     document.querySelectorAll('[data-pet-name]').forEach(e => e.textContent = p.name);
-    const rl = document.getElementById('riskLine'), r = risk(p);
-    rl.innerHTML = r === undefined ? "" : `<span class="badge ${highRisk(p) ? "" : "low"}"></span>`;
-    if (r !== undefined) rl.firstChild.textContent = highRisk(p) ? `Model: likely to wait over 100 days (${Math.round(r*100)}% risk)` : `Model: ${Math.round(r*100)}% risk of a long wait`;
-    const raised = state.raised[p.id];
-    document.getElementById('matchBar').style.width = Math.min(100, 100*raised/p.goal) + "%";
-    document.getElementById('matchText').textContent = `$${raised} of $${p.goal}`;
-    document.getElementById('fgTotal').textContent = `$${state.total} this visit`;
-    const list = document.getElementById('momentList'); list.innerHTML = "";
-    momentsFor(p).slice(0, 3).forEach(m => {
-      const div = document.createElement('div'); div.className = "moment"; div.innerHTML = `<b></b><div class="why"></div><div class="amounts"></div>`;
-      div.querySelector('b').textContent = m.title; div.querySelector('.why').textContent = m.why;
-      m.amounts.forEach(a => { const b = document.createElement('button'); b.textContent = `$${a}`; b.addEventListener('click', () => give(a, m)); div.querySelector('.amounts').appendChild(b); });
-      list.appendChild(div);
+    const raised = state.raised[p.id], pct = Math.min(100, Math.round(100*raised/p.goal));
+    $('ringArc').style.strokeDashoffset = 201.06 * (1 - pct/100); $('ringTxt').textContent = pct + "%";
+    $('matchText').textContent = `$${raised} of $${p.goal} raised`;
+    $('fgTotal').textContent = `$${state.total} this visit`;
+    const list = $('momentList'); list.innerHTML = "";
+    momentsFor(p).slice(0, 3).forEach((m, idx) => {
+      const k = p.id + m.key; if (state.pick[k] === undefined) state.pick[k] = m.amounts[Math.min(1, m.amounts.length-1)];
+      const div = document.createElement('div'); div.className = "moment" + (idx === 0 ? " primary" : "");
+      div.innerHTML = `<h3></h3><div class="why"></div><div class="amts"></div><button class="btn primary give"></button>`;
+      div.querySelector('h3').textContent = m.title;
+      if (m.match) { const b = document.createElement('span'); b.className = "match-badge"; b.textContent = "2x match"; div.querySelector('h3').appendChild(b); }
+      div.querySelector('.why').textContent = m.why;
+      const gb = div.querySelector('.give'), setGive = () => gb.textContent = m.match ? `Give $${state.pick[k]} (becomes $${state.pick[k]*2})` : `Give $${state.pick[k]}`;
+      m.amounts.forEach(a => { const b = document.createElement('button'); b.textContent = `$${a}`; b.setAttribute('aria-pressed', String(a === state.pick[k]));
+        b.addEventListener('click', () => { state.pick[k] = a; div.querySelectorAll('.amts button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); setGive(); }); div.querySelector('.amts').appendChild(b); });
+      setGive(); gb.addEventListener('click', () => give(state.pick[k], m)); list.appendChild(div);
     });
     document.querySelectorAll('#petPicker button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.id === p.id)));
   }
-  PETS.forEach(p => { const b = document.createElement('button'); b.textContent = p.name; b.dataset.id = p.id; b.addEventListener('click', () => { state.pet = p; render(); }); document.getElementById('petPicker').appendChild(b); });
+  PETS.forEach(p => { const b = document.createElement('button'); b.textContent = p.name; b.dataset.id = p.id; b.addEventListener('click', () => { state.pet = p; render(); }); $('petPicker').appendChild(b); });
   document.querySelectorAll('.fg-tabs button').forEach(t => t.addEventListener('click', () => {
     document.querySelectorAll('.fg-tabs button').forEach(x => x.setAttribute('aria-selected', String(x === t)));
     document.querySelectorAll('[data-panel]').forEach(p => p.hidden = p.dataset.panel !== t.dataset.tab);
-    if (t.dataset.tab === "portrait") loadModel().catch(() => {});
   }));
-  let tt; function toast(m) { const e = document.getElementById('toast'); e.textContent = m; e.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('show'), 2800); }
+  let tt; function toast(m) { const e = $('toast'); e.textContent = m; e.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('show'), 3000); }
   render();
 })();
 </script>
