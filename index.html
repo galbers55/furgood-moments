@@ -203,6 +203,7 @@
 };
   const sig = { moves:0, scrolled:false, paste:false };
   addEventListener('pointermove', () => sig.moves++, { passive:true });
+  ['pointerdown','touchmove','keydown'].forEach(ev => addEventListener(ev, () => sig.scrolled = true, { passive:true }));   // taps and key presses count as real interaction for touch users (no mouse moves)
   addEventListener('scroll', () => sig.scrolled = true, { passive:true });
   document.getElementById('hpField').addEventListener('input', () => {});
   function botScore(s) {   // s: {first, gaps[], mps, scroll, paste, headless, amt[], hp} in seconds
