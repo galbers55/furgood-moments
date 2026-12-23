@@ -20,8 +20,16 @@ An embeddable widget that turns everyday pet-lover moments into small gifts and 
 - **Abuse filter:** logistic regression on simulated sessions, rate limit, per-visit cap. Synthetic validation only.
 - **Sharing:** every share link carries a referral code. Counting visits across people needs a free counter endpoint (for example a Cloudflare Worker). Set `window.FG_COUNTER_URL` to enable it. In this demo nothing is sent.
 
+## Personalization, learning A/B and donor CRM (new)
+- **Personalized card:** one optional tap ("What brings you here?") plus link, time and language signals pick a visitor type. No cookies; nothing is stored unless the visitor ticks "Remember". "Why am I seeing this?" shows every signal used.
+- **Learning A/B:** message, amount buttons and button wording are tested together with Thompson sampling per visitor type and a 10% control. Anonymous counts only. See `fg-core.js`.
+- **Donor CRM demo:** https://galbers55.github.io/furgood-moments/crm.html (synthetic donors). Segments, BG/NBD donor scores, suggested ask, next best actions, consent-gated journeys, learning results, donor self-service.
+- **Backend:** `server/server.mjs`, Node with no dependencies. `node server/test.mjs` runs the API tests; `node sim/validate.mjs` validates the donor model and the A/B engine on synthetic data. Set `window.FG_COUNTER_URL` to point the widget at a deployed server.
+- **Rescuer growth kit:** post wordings, tracked links, a post tester that learns, a four-week rhythm (in `rescuer.html`).
+- Research and design notes with sources: `docs/donor-system-research.md`.
+
 ## Simulated in this demo
-All payments, the sponsor match funds, monthly subscriptions, payouts and the gift table on the dashboard (it reads this browser's own simulated gifts).
+All donors, traffic and results in the CRM and A/B demos, all payments, the sponsor match funds, monthly subscriptions, payouts and the gift table on the dashboard (it reads this browser's own simulated gifts).
 
 ## Layout
 - `index.html`, `rescuer.html`, `embed.js`, `sw.js`: static site, no build step.

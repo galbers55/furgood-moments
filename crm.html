@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fur Good Donor CRM – demo with synthetic donors</title>
+<meta name="description" content="Rescuer donor system of record: segments, donor scores, next best actions, automated journeys and the learning A/B results. Synthetic donors.">
+<style>
+ :root{--ink:#1d2433;--muted:#5b6475;--line:#e8eaee;--bg:#faf7f3;--card:#fff;--accent:#e8590c;--accent-d:#c94a07;--soft:#fff1e6;--ok:#2b8a3e;--warn:#b45309;--r:14px}
+ *{box-sizing:border-box} body{margin:0;font:15px/1.5 ui-rounded,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+ header{background:#fff;border-bottom:1px solid var(--line);padding:12px 20px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline} header b{font-size:17px} header span,header a{font-size:13px;color:var(--muted)} header a{color:var(--accent-d);margin-left:auto}
+ nav{display:flex;gap:4px;padding:10px 16px 0;max-width:1100px;margin:0 auto;flex-wrap:wrap} nav button{border:0;background:none;padding:10px 14px;border-radius:10px 10px 0 0;cursor:pointer;color:var(--muted);font:inherit;min-height:44px} nav button[aria-selected=true]{background:#fff;color:var(--ink);font-weight:700;box-shadow:0 -1px 0 var(--line),1px 0 0 var(--line),-1px 0 0 var(--line)}
+ nav button:focus-visible,.btn:focus-visible,.chip:focus-visible,tr[tabindex]:focus-visible{outline:3px solid #74c0fc;outline-offset:2px}
+ main{max-width:1100px;margin:0 auto 48px;background:#fff;border:1px solid var(--line);border-radius:0 var(--r) var(--r) var(--r);padding:18px} h2{margin:0 0 4px;font-size:18px} h3{margin:18px 0 6px;font-size:15px}
+ .small{font-size:13px;color:var(--muted)} .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+ .kpi{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--bg)} .kpi b{display:block;font-size:24px} .kpi span{font-size:12px;color:var(--muted)}
+ table{width:100%;border-collapse:collapse;font-size:14px} th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)} th{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)} tbody tr[tabindex]{cursor:pointer} tbody tr[tabindex]:hover{background:var(--soft)}
+ .btn{border:1.5px solid var(--accent);background:#fff;color:var(--accent-d);border-radius:10px;min-height:40px;padding:0 14px;font:inherit;font-weight:700;cursor:pointer} .btn.primary{background:var(--accent);color:#fff}
+ .chip{display:inline-block;border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;margin:0 6px 6px 0;font:inherit;font-size:13px;cursor:pointer} .chip[aria-pressed=true]{border-color:var(--accent);background:var(--soft);font-weight:700}
+ .tag{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:700;background:#f1f3f5} .tag.champion,.tag.new{background:#ebfbee;color:var(--ok)} .tag.at-risk,.tag.monthly-at-risk{background:#fff4e6;color:var(--warn)} .tag.lapsed{background:#f1f3f5;color:#495057}
+ pre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px;font:13px/1.5 ui-monospace,Menlo,monospace} .two{display:grid;grid-template-columns:1fr 1fr;gap:16px} @media(max-width:800px){.two{grid-template-columns:1fr}}
+ .bar{display:flex;height:22px;border-radius:8px;overflow:hidden;margin:8px 0} .bar i{display:block;height:100%} .legend span{display:inline-flex;align-items:center;gap:5px;margin-right:12px;font-size:12px;color:var(--muted)} .legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
+ .note{border-left:4px solid #74c0fc;background:#f1f9ff;padding:8px 12px;border-radius:0 10px 10px 0;font-size:13px;margin:10px 0} [hidden]{display:none!important}
+ .act{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;display:flex;gap:12px;align-items:flex-start;justify-content:space-between} .act b{display:block}
+</style></head><body>
+<header><b>🐾 Fur Good Donor CRM</b><span>Demo with synthetic donors (example.org emails). No emails are sent and no payments are real.</span><a href="index.html">Widget</a><a href="rescuer.html" style="margin-left:0">Rescuer dashboard</a></header>
+<nav role="tablist" id="tabs"></nav>
+<main id="main" aria-live="polite"></main>
+<script src="fg-core.js"></script>
+<script>
+(() => {
+ const $ = (t, a, ...k) => { const e = document.createElement(t); Object.entries(a || {}).forEach(([x, v]) => x === "class" ? e.className = v : x.startsWith("on") ? e.addEventListener(x.slice(2), v) : e.setAttribute(x, v)); k.flat().forEach(c => e.append(c instanceof Node ? c : document.createTextNode(c))); return e; };
+ const NOW = Date.now(), DAY = FG.DAY, usd = n => "$" + Math.round(n).toLocaleString(), pct = n => (n * 100).toFixed(0) + "%";
+ // Data: synthetic base + this browser's own widget gifts (only exist if the visitor gave an email in the widget)
+ let state = FG.seedCRM(NOW, 700, 7); const local = (() => { try { return JSON.parse(localStorage.getItem("fg_crm")) || { donors: [], gifts: [] }; } catch (e) { return { donors: [], gifts: [] }; } })();
+ local.donors.forEach(d => state.donors.push(d)); local.gifts.forEach(g => state.gifts.push(g)); state.gifts.sort((a, b) => a.t - b.t);
+ const fitRows = state.donors.map(d => FG.donorStats(d, state.gifts, NOW)).filter(s => s.n && !s.monthly).map(s => ({ x: s.x, tx: s.tx, T: s.T }));
+ const model = FG.bgnbdFit(fitRows); const scores = () => state.donors.filter(d => !d.deleted).map(d => Object.assign({ d }, FG.scoreDonor(d, state.gifts, model, NOW)));
+ let post = (() => { try { return JSON.parse(localStorage.getItem("fg_post")); } catch (e) { return null; } })() || FG.newPost(), sim = false;
+ const SEG = { "monthly sponsor": "#2b8a3e", champion: "#e8590c", active: "#74c0fc", new: "#94d82d", "at-risk": "#fcc419", "monthly-at-risk": "#f08c00", lapsed: "#adb5bd", prospect: "#dee2e6" };
+ const tabs = { overview: "Overview", today: "Today", donors: "Donors", journeys: "Journeys", learn: "Learning A/B", privacy: "Privacy & portal", how: "How it works" };
+ let cur = "overview", segFilter = null, outbox = [];
+ const nav = document.getElementById("tabs"), main = document.getElementById("main");
+ Object.entries(tabs).forEach(([k, v]) => nav.append($("button", { role: "tab", "data-k": k, onclick: () => show(k) }, v)));
+ function show(k) { cur = k; nav.querySelectorAll("button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.k === k))); main.replaceChildren(); views[k](); history.replaceState(null, "", "#" + k); }
+ const kpi = (v, l) => $("div", { class: "kpi" }, $("b", {}, v), $("span", {}, l));
+ const tag = s => $("span", { class: "tag " + s }, s);
+
+ const views = {
+  overview() { const S = scores(), live = state.donors.filter(d => !d.deleted), g = state.gifts.filter(x => x.donor !== "erased"), total = g.reduce((s, x) => s + x.amount, 0);
+   const mrr = live.reduce((s, d) => s + (d.monthly && !d.monthly.cancelled ? d.monthly.amount : 0), 0), spons = live.filter(d => d.monthly && !d.monthly.cancelled).length;
+   const donors = S.filter(s => s.st.n), rep = donors.filter(s => s.st.oneDays.length > 1 || s.st.monthly).length, cnt = {}; S.forEach(s => cnt[s.seg] = (cnt[s.seg] || 0) + 1);
+   const src = {}; g.forEach(x => { src[x.source || "direct"] = (src[x.source || "direct"] || 0) + x.amount; });
+   main.append($("h2", {}, "Overview"), $("div", { class: "small" }, "Everything a rescuer needs in one record: who gave, how, why, and what to do next."),
+    $("div", { class: "grid" }, kpi(donors.length.toLocaleString(), "donors with a gift"), kpi(usd(total), "raised, all time"), kpi(usd(mrr), `monthly recurring (${spons} sponsors)`), kpi(pct(rep / Math.max(1, donors.length)), "gave more than once"), kpi(usd(total / Math.max(1, g.length)), "average gift")));
+   main.append($("h3", {}, "Supporter segments"), $("div", { class: "bar", role: "img", "aria-label": "Segment sizes" }, Object.entries(cnt).map(([k, v]) => $("i", { style: `width:${100 * v / S.length}%;background:${SEG[k] || "#ccc"}`, title: k + ": " + v }))),
+    $("div", { class: "legend" }, Object.entries(cnt).map(([k, v]) => $("span", {}, $("i", { style: "background:" + SEG[k] }), `${k} ${v}`))));
+   const weeks = 26, w = Array.from({ length: weeks }, () => 0); g.forEach(x => { const i = weeks - 1 - Math.floor((NOW - x.t) / (7 * DAY)); if (i >= 0) w[i] += x.amount; }); const mx = Math.max(...w, 1);
+   main.append($("h3", {}, "Weekly giving, last 26 weeks"), (() => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", `0 0 ${weeks * 14} 70`); s.setAttribute("style", "width:100%;max-width:640px"); s.setAttribute("role", "img"); s.setAttribute("aria-label", "Weekly giving bars");
+     w.forEach((v, i) => { const r = document.createElementNS("http://www.w3.org/2000/svg", "rect"); const h = 60 * v / mx; r.setAttribute("x", i * 14 + 1); r.setAttribute("y", 66 - h); r.setAttribute("width", 11); r.setAttribute("height", h); r.setAttribute("rx", 2); r.setAttribute("fill", "#e8590c"); s.append(r); }); return s; })());
+   main.append($("h3", {}, "Where gifts come from"), $("table", {}, $("thead", {}, $("tr", {}, ["Source", "Raised", "Share"].map(x => $("th", {}, x)))), $("tbody", {}, Object.entries(src).sort((a, b) => b[1] - a[1]).map(([k, v]) => $("tr", {}, $("td", {}, k), $("td", {}, usd(v)), $("td", {}, pct(v / total)))))),
+    $("div", { class: "note" }, "Source comes from the link a visitor arrived by (friend share, email, campaign, direct). Friend shares are the peer-to-peer channel."));
+  },
+  today() { const acts = FG.nextBestActions(state.donors, state.gifts, model, NOW, 12), byId = Object.fromEntries(state.donors.map(d => [d.id, d]));
+   main.append($("h2", {}, "Today: next best actions"), $("div", { class: "small" }, "Ranked daily by expected value, like the recommendation lists in Bloomerang and Raiser's Edge NXT. A person approves each step."));
+   const items = acts.length ? acts : []; if (!items.length) main.append($("p", {}, "Nothing urgent today."));
+   items.forEach(a => { const d = byId[a.donor], box = $("div", { class: "act" }, $("div", {}, $("b", {}, `${{ thank: "Thank", "personal-note": "Personal note to", "save-monthly": "Check in with", "monthly-ask": "Suggest monthly to", steward: "Steward" }[a.kind]} ${d.name}`), $("span", { class: "small" }, a.why), $("pre", { hidden: "" }, FG.brief(d, state.gifts, model, NOW))),
+      $("button", { class: "btn", onclick: e => { const pre = box.querySelector("pre"); pre.hidden = !pre.hidden; e.target.textContent = pre.hidden ? "Show brief" : "Hide brief"; } }, "Show brief")); main.append(box); });
+  },
+  donors() { const S = scores().filter(s => s.st.n || s.d.consent), segs = [...new Set(S.map(s => s.seg))];
+   main.append($("h2", {}, "Donors"), $("div", { class: "small" }, "Each record keeps gifts, consent, why they came, and a scored profile. Click a row for the brief."));
+   const bar = $("div", { style: "margin:10px 0" }); const mk = () => { bar.replaceChildren($("button", { class: "chip", "aria-pressed": String(!segFilter), onclick: () => { segFilter = null; mk(); fill(); } }, "All"), ...segs.map(s => $("button", { class: "chip", "aria-pressed": String(segFilter === s), onclick: () => { segFilter = s; mk(); fill(); } }, s))); }; mk(); main.append(bar);
+   const tb = $("tbody"), drawer = $("div", { class: "note", hidden: "" }); main.append($("table", {}, $("thead", {}, $("tr", {}, ["Donor", "Segment", "Gifts", "Total", "Still engaged", "Suggested ask", "Email OK"].map(x => $("th", {}, x)))), tb), drawer);
+   function fill() { tb.replaceChildren(); S.filter(s => !segFilter || s.seg === segFilter).sort((a, b) => b.st.total - a.st.total).slice(0, 60).forEach(s => { const open = () => { drawer.hidden = false; drawer.replaceChildren($("b", {}, s.d.name), $("pre", {}, FG.brief(s.d, state.gifts, model, NOW)), $("div", { class: "small" }, "Recent gifts: " + s.st.gifts.slice(-5).map(g => `${new Date(g.t).toISOString().slice(0, 10)} $${g.amount} ${g.pet}`).join(" · "))); drawer.scrollIntoView({ block: "nearest" }); };
+      tb.append($("tr", { tabindex: "0", onclick: open, onkeydown: e => { if (e.key === "Enter") open(); } }, $("td", {}, s.d.name), $("td", {}, tag(s.seg)), $("td", {}, String(s.st.n)), $("td", {}, usd(s.st.total)), $("td", {}, s.st.n ? pct(s.palive) : "–"), $("td", {}, "$" + s.ask), $("td", {}, s.d.consent && s.d.consent.email && !s.d.unsubscribed ? "yes" : "no"))); }); } fill();
+  },
+  journeys() { main.append($("h2", {}, "Automated journeys"), $("div", { class: "small" }, "Rules decide who gets what and when. Every send respects consent, a one-message-a-week cap, and quiet hours. Nothing is delivered automatically here."));
+   const t = $("div", { class: "two" }); Object.values(FG.JOURNEYS).forEach(j => t.append($("div", { class: "kpi" }, $("b", { style: "font-size:15px" }, j.name), $("span", {}, "Trigger: " + j.trigger), $("ul", { style: "margin:6px 0 0 16px;padding:0" }, j.steps.map(s => $("li", {}, `Day ${s.day}: ${s.subject[0]}${s.subject.length > 1 ? " (" + s.subject.length + " subject lines tested)" : ""}`)))))); main.append(t);
+   const out = $("div"); main.append($("div", { style: "margin:14px 0" }, $("button", { class: "btn primary", onclick: run }, "Plan today's messages")), out);
+   function run() { const plan = FG.planMessages(state, model, NOW); outbox = plan.send; const why = {}; plan.skipped.forEach(s => why[s.why] = (why[s.why] || 0) + 1);
+    out.replaceChildren($("div", { class: "grid" }, kpi(String(plan.send.length), "ready for review"), ...Object.entries(why).map(([k, v]) => kpi(String(v), "held back: " + k))), $("h3", {}, "Review queue (first 8)"),
+     ...plan.send.slice(0, 8).map(m => $("div", { class: "act" }, $("div", {}, $("b", {}, m.subject), $("span", { class: "small" }, `${m.journey} / ${m.step} to ${m.to}`), $("pre", {}, m.body.replace("{unsubscribe_link}", "(signed unsubscribe link)"))))),
+     $("div", { class: "note" }, "In production an adapter (your email service) delivers approved messages, and each includes a signed one-click unsubscribe link. Subject lines rotate through the same learning A/B engine.")); }
+  },
+  learn() { const L = FG.lift(post); main.append($("h2", {}, "Learning A/B"), $("div", { class: "small" }, "Every visitor sees one of several honest wordings and amount sets. The engine shifts traffic to what works for each visitor type and keeps 10% on a standard control to measure the true lift."));
+   const run = $("button", { class: "btn primary", onclick: () => { runSim(); show("learn"); } }, sim ? "Re-run simulated traffic" : "Load 12,000 simulated visits");
+   main.append($("div", { style: "margin:10px 0" }, run), $("div", { class: "note" }, sim ? "Showing SIMULATED traffic generated from assumed response rates. It demonstrates how the engine learns; real results come from real visitors." : "Showing counts from this browser only (consent-gated). Load simulated traffic to see the engine learn."));
+   if (!L.ready) main.append($("p", {}, `Not enough data yet (control ${L.hn} visits, personalized ${L.pn}). Need at least 30 in each.`));
+   else main.append($("div", { class: "grid" }, kpi(usd(L.revPerVisitPersonalized * 100) + "", "personalized, $ per 100 visits"), kpi(usd(L.revPerVisitHoldout * 100) + "", "control, $ per 100 visits"), kpi((L.revLift * 100).toFixed(0) + "%", "revenue lift"), kpi(pct(L.convPersonalized), "personalized conversion")));
+   const tb = $("tbody"); FG.PERSONAS.forEach(p => { const b = FG.bestArms(post, p); tb.append($("tr", {}, $("td", {}, p), ...["frame", "ladder", "cta"].map(e => $("td", {}, b[e] ? `${b[e].arm} (${e === "ladder" ? "$" + b[e].value.toFixed(2) + "/visit" : pct(b[e].value)}, n=${b[e].n})` : "learning…")))); });
+   main.append($("h3", {}, "Best version so far, by visitor type"), $("table", {}, $("thead", {}, $("tr", {}, ["Visitor type", "Message", "Amounts", "Button"].map(x => $("th", {}, x)))), tb),
+    $("div", { class: "note" }, "Visitor type comes from the optional tap (\"What brings you here?\") or from the link they arrived by. No cookies or identifiers are used. Guardrails: no fake urgency, no invented counts, matching only shown when real."));
+  },
+  privacy() { const live = state.donors.filter(d => !d.deleted), em = live.filter(d => d.consent && d.consent.email).length; main.append($("h2", {}, "Privacy and donor self-service"), $("div", { class: "small" }, "Modeled on the donor-portal features of Salesforce and Blackbaud: donors manage their own gifts without writing to staff."));
+   main.append($("div", { class: "grid" }, kpi(String(live.length), "donor records"), kpi(String(em), "with email consent"), kpi(String(live.length - em), "receipt only, never marketed"), kpi(String(live.filter(d => d.unsubscribed).length), "unsubscribed")));
+   const pick = $("select", { "aria-label": "Preview donor" }, live.filter(d => FG.donorStats(d, state.gifts, NOW).n).slice(0, 12).map(d => $("option", { value: d.id }, d.name + " – " + d.email))), out = $("div"); const draw = () => { const d = state.donors.find(x => x.id === pick.value), st = FG.donorStats(d, state.gifts, NOW);
+    out.replaceChildren($("h3", {}, `What ${d.name} sees at their private gift link`), $("table", {}, $("thead", {}, $("tr", {}, ["Date", "Gift", "Pet"].map(x => $("th", {}, x)))), $("tbody", {}, st.gifts.slice(-6).map(g => $("tr", {}, $("td", {}, new Date(g.t).toISOString().slice(0, 10)), $("td", {}, "$" + g.amount + (g.kind === "monthly" ? "/mo" : "")), $("td", {}, g.pet))))),
+     $("div", { style: "margin-top:10px;display:flex;gap:8px;flex-wrap:wrap" }, d.monthly && !d.monthly.cancelled ? $("button", { class: "btn", onclick: () => { d.monthly.cancelled = Date.now(); draw(); } }, "Cancel monthly gift") : $("span", { class: "small" }, d.monthly ? "Monthly gift cancelled." : "No monthly gift."),
+      $("button", { class: "btn", onclick: () => { const a = $("a", { href: URL.createObjectURL(new Blob([JSON.stringify({ donor: d, gifts: st.gifts }, null, 2)], { type: "application/json" })), download: "my-data.json" }); a.click(); } }, "Download my data"),
+      $("button", { class: "btn", onclick: () => { d.deleted = true; d.email = ""; d.name = ""; st.gifts.forEach(g => g.donor = "erased"); show("privacy"); } }, "Erase my data")),
+     $("div", { class: "small", style: "margin-top:8px" }, "Erasure removes the name, email and link to gifts; the gift amount stays in totals as an anonymous accounting entry.")); };
+   pick.addEventListener("change", draw); main.append($("h3", {}, "Preview a donor's own page"), pick, out); if (pick.value) draw();
+   main.append($("h3", {}, "Data rules built in"), $("ul", {}, ["Receipt consent and marketing consent are separate. A receipt email never turns into a newsletter.", "Anonymous visits are never turned into donor records. A record exists only when someone gives an email at checkout.", "Learning events carry no identifiers: version shown, gift or no gift, amount.", "A Global Privacy Control or Do Not Track signal stops events leaving the browser.", "Export and erase are self-service. Messages carry a signed one-click unsubscribe."].map(x => $("li", {}, x))),
+    $("div", { class: "note" }, "This is a design for a small rescuer. Each rescuer is the controller of their own donor data; check local rules (GDPR, CCPA, Malaysia PDPA) and tax-receipt requirements before going live."));
+  },
+  how() { main.append($("h2", {}, "How it works"), $("pre", {}, `Widget (browser)  ->  anonymous learning events  ->  /v1/events  ->  experiment tables (counts only)
+       |  optional email + consent at checkout
+       v
+   /v1/gifts  ->  donor record + gift  ->  nightly job:
+       1. refit donor model (BG/NBD: chance each donor is still engaged, expected gifts, 13 weeks)
+       2. score: segment, suggested ask (own median, capped at 90th percentile), next best action
+       3. plan journey messages (consent, weekly cap, quiet hours) -> review queue
+       4. adapter delivers approved messages; replies and unsubscribes write back
+
+Model fit on this page's synthetic donors: r=${model.r.toFixed(2)}, alpha=${model.alpha.toFixed(1)}, a=${model.a.toFixed(2)}, b=${model.b.toFixed(2)} (n=${model.n}).
+Server: server/server.mjs (Node, no dependencies). Tests: node server/test.mjs. Validation: node sim/validate.mjs.`)); }
+ };
+ function runSim() { const rng = FG.rngFrom(Date.now() & 0xffff), W = [.35, .2, .2, .1, .15]; post = FG.newPost(); sim = true;
+  for (let v = 0; v < 12000; v++) { let u = rng(), i = 0; while (u > W[i]) { u -= W[i]; i++; } const p = FG.PERSONAS[i], ctx = { match: true, socialStat: "x" }, ch = FG.chooseArms(post, p, ctx, rng), t = FG.trueResponse(p, ch.arms), conv = rng() < t.pConv;
+   FG.ingest(post, { t: "imp", persona: p, arms: ch.arms, holdout: ch.holdout }); if (conv) FG.ingest(post, { t: "gift", persona: p, arms: ch.arms, holdout: ch.holdout, amount: Math.max(1, Math.round(t.mean * (0.6 + 0.8 * rng()))) }); } }
+ show(location.hash.slice(1) in tabs ? location.hash.slice(1) : "overview");
+})();
+</script></body></html>

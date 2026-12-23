@@ -1,0 +1,63 @@
+{
+  "bgnbd": {
+    "n": 2074,
+    "true": {
+      "r": 0.5,
+      "alpha": 9,
+      "a": 1.6,
+      "b": 3.2
+    },
+    "fit": {
+      "r": 0.546,
+      "alpha": 10.75,
+      "a": 2.03,
+      "b": 4.57
+    },
+    "holdout_by_repeat_gifts": {
+      "0": {
+        "donors": 1164,
+        "predicted": 0.44,
+        "actual": 0.424
+      },
+      "1": {
+        "donors": 543,
+        "predicted": 0.461,
+        "actual": 0.418
+      },
+      "2": {
+        "donors": 173,
+        "predicted": 0.659,
+        "actual": 0.468
+      },
+      "3": {
+        "donors": 105,
+        "predicted": 0.851,
+        "actual": 1.019
+      },
+      "4": {
+        "donors": 34,
+        "predicted": 1.059,
+        "actual": 0.853
+      },
+      "5+": {
+        "donors": 55,
+        "predicted": 1.707,
+        "actual": 2
+      }
+    },
+    "total_pred": 1095.7,
+    "total_actual": 1048
+  },
+  "ab": {
+    "visitors": 12000,
+    "seeds": 20,
+    "revenue_bandit": 4783,
+    "revenue_uniform_split": 3774,
+    "revenue_oracle_expected": 5902,
+    "bandit_vs_uniform_pct": 26.8,
+    "regret_vs_oracle_pct": 18.9,
+    "last2000_share_within_7pct_of_best_pct": 25.8,
+    "measured_lift_vs_holdout_pct_mean": 18.8,
+    "measured_lift_sd_pct": 13.5
+  }
+}

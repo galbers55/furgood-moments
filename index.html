@@ -73,11 +73,19 @@
   .monthly { border:1px dashed #b2c6ff; background:#f4f7ff; border-radius:14px; padding:14px; margin-top:4px; } .monthly h3 { margin:0; font-size:15px; } .monthly .on { font-size:13px; color:var(--ok); font-weight:600; margin-top:8px; }
   .link { background:none; border:0; color:var(--accent-d); text-decoration:underline; cursor:pointer; padding:0; font-size:12px; }
   .sharebar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:14px; } .sharebar .small { flex:1; min-width:160px; }
+  .pers { padding:0 18px 4px; font-size:13px; } .pers .q { color:var(--muted); margin:2px 0 6px; } .chips { display:flex; gap:6px; flex-wrap:wrap; }
+  .chips button { border:1px solid var(--line); background:#fff; border-radius:999px; padding:6px 12px; min-height:36px; cursor:pointer; font-size:13px; }
+  .chips button[aria-pressed="true"] { border-color:var(--accent); background:var(--accent-soft); font-weight:600; }
+  .chips button:focus-visible, .pers summary:focus-visible { outline:3px solid #74c0fc; outline-offset:2px; }
+  .pers details { margin-top:8px; } .pers summary { cursor:pointer; color:var(--muted); } .pers .opt { display:flex; gap:8px; align-items:center; margin-top:6px; } .pers .opt input { width:auto; min-height:0; }
+  .greet { font-size:12px; color:var(--muted); margin:0 0 6px; }
+  dialog input[type=email] { width:100%; min-height:44px; border:1px solid var(--line); border-radius:10px; padding:0 12px; font:inherit; margin:4px 0 8px; }
+  dialog label.small { display:flex; gap:6px; align-items:flex-start; } dialog label.small input { width:auto; min-height:0; margin:2px 0 0; }
   @media (prefers-reduced-motion:reduce){ *{ transition:none !important; } }
 </style>
 </head>
 <body>
-<header class="host"><b>Demo shelter listing page</b><span>Synthetic pets and simulated payments. Not PetFinder.my.</span><a href="rescuer.html" style="margin-left:auto;color:#c94a07;font-size:14px">For rescuers: score a listing and get the embed tag</a></header>
+<header class="host"><b>Demo shelter listing page</b><span>Synthetic pets and simulated payments. Not PetFinder.my.</span><a href="rescuer.html" style="margin-left:auto;color:#c94a07;font-size:14px">For rescuers: score a listing, get the embed tag</a><a href="crm.html" style="color:#c94a07;font-size:14px">Donor CRM</a></header>
 
 <main>
   <section class="hero" aria-label="Pet listing">
@@ -94,7 +102,16 @@
   <!-- ===== The embeddable widget ===== -->
   <aside class="fg" id="fgWidget" aria-label="Fur Good Moments">
     <div class="fg-head"><b>🐾 Help <span data-pet-name></span> today</b><span class="fg-total" id="fgTotal">$0 this visit</span></div>
-    <div class="fg-tabs" role="tablist">
+    <div class="pers" id="pers">
+      <div class="q" id="persQ">What brings you here? (optional, tap one)</div>
+      <div class="chips" id="motiveChips" role="group" aria-label="What brings you here"></div>
+      <details><summary>Why am I seeing this?</summary>
+        <div class="small" id="whyBody" style="margin-top:6px"></div>
+        <label class="opt small"><input type="checkbox" id="optPers" checked> Personalize this card for me</label>
+        <label class="opt small"><input type="checkbox" id="optRemember"> Remember my choices on this device</label>
+      </details>
+    </div>
+    <div class="fg-tabs" role="tablist" style="margin-top:10px">
       <button role="tab" aria-selected="true" data-tab="moments">Moments</button>
       <button role="tab" aria-selected="false" data-tab="portrait">Portrait card</button>
     </div>
@@ -134,10 +151,15 @@
   <b>Simulated checkout</b>
   <p id="coText"></p>
   <p class="small">No real payment is taken.</p>
+  <label class="small" for="coEmail">Email for your receipt (optional)</label>
+  <input id="coEmail" type="email" autocomplete="email" placeholder="you@example.com">
+  <label class="small"><input type="checkbox" id="coNews"> Also send me updates about <span data-pet-name></span>. Unsubscribe any time.</label>
+  <p class="small" style="margin-top:6px">Your email is used only for the receipt unless you tick the box. In this demo nothing is sent anywhere.</p>
   <menu><button class="btn" id="coCancel">Cancel</button><button class="btn primary" id="coOk">Confirm</button></menu>
 </dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+<script src="fg-core.js"></script>
 <script>
 (() => {
   // Long-stay risk comes from the LightGBM model in the Kaggle notebook (scored offline for these synthetic pets).
@@ -171,6 +193,33 @@
   }
   const LS = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
   const logGift = (kind, amount) => LS.set('fg_gifts', LS.get('fg_gifts', []).concat({ pet:state.pet.name, kind, amount, t:Date.now() }).slice(-200));
+  // ---- Personalization and learning A/B (fg-core.js). Default: in memory only. Storage happens only if the visitor ticks "Remember". ----
+  const FGc = window.FG, GPC = !!(navigator.globalPrivacyControl || navigator.doNotTrack === '1');
+  const prefs = LS.get('fg_prefs', null) || {};
+  const pz = { personalize: true, remember: !!prefs.remember, motive: prefs.remember ? (prefs.motive || null) : null };
+  let basePost = FGc.newPost(), localPost = prefs.remember ? (LS.get('fg_post', null) || FGc.newPost()) : FGc.newPost();
+  const views = {};   // one impression record per pet per visit
+  fetch('experiments.json').then(r => r.ok ? r.json() : null).then(j => { if (j && j.cells) { basePost = j; } }).catch(() => {});
+  const savePrefs = () => { if (pz.remember) { LS.set('fg_prefs', { remember: true, motive: pz.motive }); LS.set('fg_post', localPost); } else { try { localStorage.removeItem('fg_prefs'); localStorage.removeItem('fg_post'); } catch (e) {} } };
+  function sendEvent(ev) { if (!window.FG_COUNTER_URL || GPC || !pz.personalize) return; try { fetch(window.FG_COUNTER_URL.replace(/\/$/, '') + '/v1/events', { method:'POST', body:JSON.stringify(ev), keepalive:true, headers:{ 'content-type':'text/plain' } }).catch(() => {}); } catch (e) {} }
+  function ctxFor(p) { const d = new Date();
+    return Object.assign(FGc.context({ hour:d.getHours(), dow:d.getDay(), lang:navigator.language, ref:Q.get('ref'), utm_source:Q.get('utm_source'), utm_medium:Q.get('utm_medium'), embed:EMBED, small:innerWidth < 600, returning:!!prefs.remember && !!prefs.motive, anniversary:!!p.anniversary, longStay:highRisk(p) }),
+      { match:highRisk(p), socialStat: Q.get('ref') ? `A friend invited you to meet ${p.name}.` : null }); }
+  function viewFor(p) { if (views[p.id]) return views[p.id];
+    const ctx = ctxFor(p), persona = FGc.personaOf(ctx, pz.motive), merged = FGc.mergePost(basePost, localPost), rng = Math.random;
+    const ch = pz.personalize ? FGc.chooseArms(merged, persona, ctx, rng) : { holdout:true, arms:Object.assign({}, FGc.CONTROL) };
+    const v = views[p.id] = { ctx, persona, arms:ch.arms, holdout:ch.holdout, off:!pz.personalize, converted:false };
+    if (!v.off) { const ev = { t:'imp', persona, arms:v.arms, holdout:v.holdout }; FGc.ingest(localPost, ev); sendEvent(ev); savePrefs(); } return v; }
+  function track(p, amount) { const v = views[p.id]; if (!v || v.off || v.converted) return; v.converted = true;
+    const ev = { t:'gift', persona:v.persona, arms:v.arms, holdout:v.holdout, amount }; FGc.ingest(localPost, ev); sendEvent(ev); savePrefs(); }
+  function saveDonor(m, amount, kind) {   // optional email from the checkout dialog. No email means no donor record.
+    const email = $('coEmail').value.trim(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return;
+    const crm = LS.get('fg_crm', { donors:[], gifts:[] }); let d = crm.donors.find(x => x.email === email);
+    if (!d) { d = { id:'u' + (crm.donors.length + 1), name:'You', email, consent:{ email:false }, created:Date.now(), tzMin:-new Date().getTimezoneOffset(), source:FGc.context({ ref:Q.get('ref'), utm_source:Q.get('utm_source'), utm_medium:Q.get('utm_medium'), embed:EMBED }).source }; crm.donors.push(d); }
+    if ($('coNews').checked && !d.consent.email) d.consent = { email:true, at:Date.now() }; d.motive = pz.motive || d.motive;
+    if (kind === 'monthly') d.monthly = { amount, since:Date.now(), cancelled:null, pet:state.pet.name };
+    crm.gifts.push({ id:'ug' + (crm.gifts.length + 1), donor:d.id, pet:state.pet.name, amount, kind, t:Date.now(), campaign:'widget', source:d.source }); LS.set('fg_crm', crm);
+    if (window.FG_COUNTER_URL) try { fetch(window.FG_COUNTER_URL.replace(/\/$/, '') + '/v1/gifts', { method:'POST', body:JSON.stringify({ email, amount, kind, pet:state.pet.name, motive:pz.motive, consentEmail:$('coNews').checked, source:d.source, tzMin:d.tzMin }), headers:{ 'content-type':'text/plain' } }).catch(() => {}); } catch (e) {} }
   const myCode = LS.get('fg_code', null) || (() => { const c = Math.random().toString(36).slice(2, 8); LS.set('fg_code', c); return c; })();
   const $ = id => document.getElementById(id);
   const risk = p => RISK.risk[p.name];
@@ -270,7 +319,7 @@
   }
   function checkout(text) {
     return new Promise(res => {
-      const d = $('checkout'); $('coText').textContent = text;
+      const d = $('checkout'); $('coText').textContent = text; $('coNews').checked = false;
       const done = v => { d.close(); res(v); };
       $('coOk').onclick = () => done(true); $('coCancel').onclick = () => done(false);
       d.showModal();
@@ -280,7 +329,7 @@
     const why = blocked(amount); if (why) return toast(why);
     if (!await checkout(`${m.title.replace(/^\S+\s/, "")}: $${amount}`)) return;
     const p = state.pet, bonus = m.match ? amount : 0;
-    state.raised[p.id] += amount + bonus; state.total += amount + bonus; state.gifts.push({ t:Date.now(), a:amount }); logGift(m.key || 'gift', amount);
+    state.raised[p.id] += amount + bonus; state.total += amount + bonus; state.gifts.push({ t:Date.now(), a:amount }); logGift(m.key || 'gift', amount); track(p, amount); saveDonor(m, amount, 'one-time');
     render(); toast(bonus ? `Thank you! $${amount} + $${bonus} sponsor match for ${p.name}.` : `Thank you! $${amount} for ${p.name}.`);
   }
 
@@ -368,7 +417,7 @@
     const why = blocked(monthPick); if (why) return toast(why);
     if (!await checkout(`Monthly sponsor: $${monthPick} a month for ${state.pet.name}. First gift today.`)) return;
     const subs = LS.get('fg_monthly', {}); subs[state.pet.name] = monthPick; LS.set('fg_monthly', subs);
-    state.raised[state.pet.id] += monthPick; state.total += monthPick; state.gifts.push({ t:Date.now(), a:monthPick }); logGift('monthly', monthPick); render(); toast(`Thank you! You now sponsor ${state.pet.name} $${monthPick} a month.`);
+    state.raised[state.pet.id] += monthPick; state.total += monthPick; state.gifts.push({ t:Date.now(), a:monthPick }); logGift('monthly', monthPick); track(state.pet, monthPick); saveDonor(null, monthPick, 'monthly'); render(); toast(`Thank you! You now sponsor ${state.pet.name} $${monthPick} a month.`);
   });
   const shareUrl = () => { const u = new URL(location.href.split('?')[0].replace(/[^/]*$/, 'index.html')); u.searchParams.set('ref', myCode); u.searchParams.set('pet', state.pet.name); return u.href; };
   $('shareLink').addEventListener('click', async () => {
@@ -381,6 +430,25 @@
     if (r && r !== myCode && !EMBED) { const seen = LS.get('fg_seen_ref', []); if (!seen.includes(r)) { LS.set('fg_seen_ref', seen.concat(r)); if (window.FG_COUNTER_URL) fetch(window.FG_COUNTER_URL + '?ref=' + encodeURIComponent(r), { mode:'no-cors' }).catch(() => {}); setTimeout(() => toast("A friend invited you. Thank you for coming!"), 800); } }
     $('refInfo').textContent = "Your link carries a referral code. In production a free counter endpoint tallies visits; in this demo nothing is sent.";
   })();
+
+  function renderPers(v, p) {
+    const box = $('motiveChips'); if (!box.children.length) Object.keys(FGc.MOTIVES).forEach(key => { const b = document.createElement('button'); b.textContent = FGc.MOTIVES[key].label; b.dataset.m = key;
+      b.addEventListener('click', () => { pz.motive = pz.motive === key ? null : key; Object.keys(views).forEach(k => delete views[k]); savePrefs(); render(); }); box.appendChild(b); });
+    box.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.m === pz.motive)));
+    $('optPers').checked = pz.personalize; $('optRemember').checked = pz.remember;
+    const h = new Date().getHours(), g = h < 5 ? "Up late?" : h < 12 ? "Good morning." : h < 18 ? "Good afternoon." : "Good evening.";
+    const sigs = [`time of day (${v.ctx.daypart})`, `how you arrived (${v.ctx.source})`, `language (${v.ctx.lang})`].concat(pz.motive ? [`your answer: "${FGc.MOTIVES[pz.motive].label}"`] : []);
+    $('whyBody').innerHTML = ""; const add = t => { const d = document.createElement('div'); d.textContent = t; d.style.marginBottom = '4px'; $('whyBody').appendChild(d); };
+    if (v.off) add("Personalization is off. You see the standard card."); else {
+      add(`We treat this visit as "${v.persona}" and show you version ${v.arms.frame} / ${v.arms.ladder} / ${v.arms.cta}${v.holdout ? " (a standard control version, shown to about 1 in 10 visitors so we can measure what personalization adds)" : ""}.`);
+      add("Signals used: " + sigs.join(", ") + ". No cookies, no identifiers, no tracking across sites.");
+      add(pz.remember ? "Your choice is remembered on this device only." : "Nothing is stored on your device unless you tick Remember below."); if (GPC) add("Your browser sends a Do Not Track / Global Privacy Control signal, so nothing leaves your device.");
+      add("The card keeps learning which wording and amounts help most: only anonymous counts (version shown, gift or no gift, amount) are used, never who you are."); }
+    $('persQ').textContent = `${g} ${pz.motive ? "Thanks for telling us." : "What brings you here? (optional, tap one)"}`;
+  }
+  $('optPers').addEventListener('change', e => { pz.personalize = e.target.checked; Object.keys(views).forEach(k => delete views[k]); render(); });
+  $('optRemember').addEventListener('change', e => { pz.remember = e.target.checked; savePrefs(); render(); });
+  window.__furgood.views = views; window.__furgood.pz = pz; window.__furgood.post = () => FGc.mergePost(basePost, localPost);
 
   // ---- Rendering ----
   function petSvg(p) {
@@ -414,20 +482,23 @@
     $('matchText').textContent = `$${raised} of $${p.goal} raised`;
     $('fgTotal').textContent = `$${state.total} this visit`;
     const list = $('momentList'); list.innerHTML = "";
-    momentsFor(p).slice(0, 3).forEach((m, idx) => {
-      const k = p.id + m.key; if (state.pick[k] === undefined) state.pick[k] = m.amounts[Math.min(1, m.amounts.length-1)];
+    const v = viewFor(p), cf = FGc.copyFor(v.arms, p, v.ctx);
+    const feat = { key:'feature', feature:true, title:cf.title, why:cf.why, amounts:cf.amounts, defIdx:cf.defIdx, cta:cf.cta, match:highRisk(p) };
+    const specials = momentsFor(p).filter(m => m.key === 'ann' || m.key === 'photo'), fill = momentsFor(p).filter(m => m.key === 'share' || m.key === 'meal');
+    [feat].concat(specials, fill).slice(0, 3).forEach((m, idx) => {
+      const k = p.id + m.key + (m.feature ? v.arms.ladder : ''); if (state.pick[k] === undefined) state.pick[k] = m.amounts[m.feature ? m.defIdx : Math.min(1, m.amounts.length-1)];
       const div = document.createElement('div'); div.className = "moment" + (idx === 0 ? " primary" : "");
       div.innerHTML = `<h3></h3><div class="why"></div><div class="amts"></div><button class="btn primary give"></button>`;
       div.querySelector('h3').textContent = m.title;
       if (m.match) { const b = document.createElement('span'); b.className = "match-badge"; b.textContent = "2x match"; div.querySelector('h3').appendChild(b); }
       div.querySelector('.why').textContent = m.why;
-      const gb = div.querySelector('.give'), setGive = () => gb.textContent = m.match ? `Give $${state.pick[k]} (becomes $${state.pick[k]*2})` : `Give $${state.pick[k]}`;
+      const gb = div.querySelector('.give'), setGive = () => gb.textContent = (m.cta ? m.cta(state.pick[k]) : `Give $${state.pick[k]}`) + (m.match ? ` (becomes $${state.pick[k]*2})` : '');
       m.amounts.forEach(a => { const b = document.createElement('button'); b.textContent = `$${a}`; b.setAttribute('aria-pressed', String(a === state.pick[k]));
         b.addEventListener('click', () => { state.pick[k] = a; div.querySelectorAll('.amts button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); setGive(); }); div.querySelector('.amts').appendChild(b); });
       setGive(); gb.addEventListener('click', () => give(state.pick[k], m)); list.appendChild(div);
     });
     document.querySelectorAll('#petPicker button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.id === p.id)));
-    renderMonthly(); if (EMBED) setTimeout(() => parent.postMessage({ fgHeight: document.documentElement.scrollHeight }, '*'), 50);
+    renderPers(v, p); renderMonthly(); if (EMBED) setTimeout(() => parent.postMessage({ fgHeight: document.documentElement.scrollHeight }, '*'), 50);
   }
   PETS.forEach(p => { const b = document.createElement('button'); b.textContent = p.name; b.dataset.id = p.id; b.addEventListener('click', () => { state.pet = p; render(); }); $('petPicker').appendChild(b); });
   document.querySelectorAll('.fg-tabs button').forEach(t => t.addEventListener('click', () => {

@@ -63,8 +63,24 @@
       <table><thead><tr><th>Pet</th><th>Gifts</th><th>Total</th><th>Monthly</th></tr></thead><tbody id="giftRows"></tbody></table>
       <div class="small" id="giftNote"></div>
     </section>
+    <section>
+      <h2>6. Grow your supporters</h2>
+      <div class="small">Research-backed posts for this pet, a tracked link per channel, and a post tester that learns which wording your followers respond to.</div>
+      <h3 style="font-size:15px;margin:14px 0 4px">Three versions of the post</h3>
+      <div id="caps"></div>
+      <h3 style="font-size:15px;margin:14px 0 4px">Tracked link</h3>
+      <div class="two"><div><label for="g_ch">Where will you post it?</label><select id="g_ch"><option>facebook</option><option>instagram</option><option>whatsapp</option><option>email</option><option>poster-qr</option></select></div><div style="align-self:end"><button class="btn" id="copyLink">Copy tracked link</button></div></div>
+      <pre id="trkLink" style="white-space:pre-wrap"></pre>
+      <h3 style="font-size:15px;margin:14px 0 4px">Which version worked? Enter results, get the next pick</h3>
+      <table><thead><tr><th>Version</th><th>Times posted</th><th>Gifts or clicks</th><th>Share so far</th></tr></thead><tbody id="capRows"></tbody></table>
+      <div style="margin-top:8px"><button class="btn primary" id="nextCap">Which version should I post next?</button> <span class="small" id="nextOut"></span></div>
+      <h3 style="font-size:15px;margin:14px 0 4px">Four-week rhythm (what the research supports)</h3>
+      <ol id="calendar" class="tips"></ol>
+      <div class="small">Sources: Bekkers &amp; Wiepking 2011 (eight mechanisms of giving); Small, Loewenstein &amp; Slovic 2007 (one named beneficiary beats statistics); Karlan &amp; List 2007 (a 1:1 match lifts giving, higher ratios add nothing); Saeri et al. 2022 (meta-review: individual beneficiaries, visible gifts and described impact are the most reliable levers). <a href="crm.html">Open the donor CRM</a>.</div>
+    </section>
   </div>
 </main>
+<script src="fg-core.js"></script>
 <script>
 (() => {
   const $ = id => document.getElementById(id);
@@ -122,6 +138,26 @@
     Object.entries(by).forEach(([k, v]) => { const tr = document.createElement('tr'); [k, v.n, "$" + v.t, m[k] ? "$" + m[k] + "/mo" : "-"].forEach(c => { const td = document.createElement('td'); td.textContent = c; tr.appendChild(td); }); tb.appendChild(tr); });
     $('giftNote').textContent = Object.keys(by).length ? "Simulated gifts made in this browser. In production this table comes from your payment processor's payout reports." : "No gifts yet. Open the widget demo, make a simulated gift, and come back.";
   }
+
+  // ---- Grow your supporters: caption tester (a small Thompson-sampling loop kept in this browser) ----
+  const CAPS = [["story", n => `Meet ${n}. Waiting for a family, and every small gift goes straight to ${n}'s care.`], ["impact", n => `$2 feeds ${n} for a day. Chip in what you can, every dollar counts.`], ["friend", n => `A friend of ours thought of you: say hello to ${n} and pass this on if you know someone who loves animals.`]];
+  const capKey = 'fg_caps';  const capData = () => { try { return JSON.parse(localStorage.getItem(capKey)) || {}; } catch (e) { return {}; } };
+  function growth() {
+    const n = val('f_name') || "your pet", d = capData(), box = $('caps'); box.innerHTML = "";
+    CAPS.forEach(([k, f]) => { const p = document.createElement('div'); p.style.cssText = "border:1px solid #e8eaee;border-radius:10px;padding:8px 10px;margin:6px 0;font-size:14px"; p.textContent = f(n); box.appendChild(p); });
+    const ch = val('g_ch'), base = (window.__snippet ? window.__snippet.base : location.href.split('?')[0].replace(/[^/]*$/, ""));
+    $('trkLink').textContent = `${base}index.html?utm_source=${ch}&utm_medium=social&utm_campaign=${encodeURIComponent(n.toLowerCase())}&pet=${encodeURIComponent(n)}`;
+    const tb = $('capRows'); tb.innerHTML = "";
+    CAPS.forEach(([k]) => { const r = d[k] || { n: 0, c: 0 }, tr = document.createElement('tr'), td = t => { const e = document.createElement('td'); if (t instanceof Node) e.appendChild(t); else e.textContent = t; tr.appendChild(e); };
+      td(k); [['n', r.n], ['c', r.c]].forEach(([f, v]) => { const i = document.createElement('input'); i.type = 'number'; i.min = 0; i.value = v; i.style.width = '80px'; i.setAttribute('aria-label', k + ' ' + f); i.addEventListener('input', () => { const x = capData(); x[k] = x[k] || { n: 0, c: 0 }; x[k][f] = Math.max(0, +i.value || 0); localStorage.setItem(capKey, JSON.stringify(x)); }); td(i); });
+      td(r.n ? Math.round(100 * r.c / r.n) + "%" : "-"); tb.appendChild(tr); });
+    const cal = ["Week 1: story post about one pet, one photo, one name (identifiable beneficiary).", "Week 2: impact post: what $2, $5 or $10 pays for, with a real receipt or photo of the result.", "Week 3: ask supporters to share; thank people by first name when they say yes (visible giving).", "Week 4: update post: what last month's gifts did, then invite a small monthly gift."];
+    const ol = $('calendar'); ol.innerHTML = ""; cal.forEach(x => { const li = document.createElement('li'); li.textContent = x; ol.appendChild(li); });
+  }
+  $('g_ch').addEventListener('change', growth); $('f_name').addEventListener('input', growth);
+  $('copyLink').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('trkLink').textContent); $('copyLink').textContent = "Copied"; setTimeout(() => $('copyLink').textContent = "Copy tracked link", 1500); } catch (e) {} });
+  $('nextCap').addEventListener('click', () => { const d = capData(), rng = Math.random; let best = null, bv = -1; CAPS.forEach(([k]) => { const r = d[k] || { n: 0, c: 0 }, v = FG.beta(1 + r.c, 1 + Math.max(0, r.n - r.c), rng); if (v > bv) { bv = v; best = k; } });
+    $('nextOut').textContent = `Post version "${best}" next. Early on this mixes versions on purpose; as results come in it favors the winner but keeps testing.`; });
   // ---- photo ranking (same model as the Portrait card) ----
   let sess = null, ortReady = null;
   function loadModel() {
@@ -145,9 +181,9 @@
   fetch('listing_model.json').then(r => r.json()).then(m => {
     M = m; const walk = (n, x) => { while (n.v === undefined) { const v = x[n.f]; n = (v === null || v === undefined || Number.isNaN(v)) ? (n.d ? n.l : n.r) : (v <= n.t ? n.l : n.r); } return n.v; };
     score = x => { let z = 0; for (const t of M.trees) z += walk(t, x); return 1 / (1 + Math.exp(-z)); };
-    window.__rescuer = { featuresFrom, score:x => score(x) }; update();
+    window.__rescuer = { featuresFrom, score:x => score(x) }; update(); growth();
   });
-  gifts(); addEventListener('focus', gifts);
+  growth(); gifts(); addEventListener('focus', gifts);
 })();
 </script>
 </body>

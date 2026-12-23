@@ -1,0 +1,253 @@
+/* Fur Good core: personalization, learning A/B engine, donor analytics and journeys.
+   One file, no dependencies, runs the same in the browser (widget, CRM page) and in Node (server, tests).
+   Privacy by design: the widget keeps everything in memory unless the visitor opts in; events that leave the device
+   are anonymous counts (persona, arm, converted, amount). MIT licensed. */
+(function (root, factory) { if (typeof module === "object" && module.exports) module.exports = factory(); else root.FG = factory(); })(typeof self !== "undefined" ? self : this, function () {
+  "use strict";
+  const DAY = 86400000;
+
+  /* ---------- small utilities ---------- */
+  function rngFrom(seed) { let a = seed >>> 0; return function () { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  function normal(rng) { let u = 0, v = 0; while (!u) u = rng(); while (!v) v = rng(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  function gamma(k, rng) {   // Marsaglia-Tsang
+    if (k < 1) return gamma(k + 1, rng) * Math.pow(rng(), 1 / k);
+    const d = k - 1 / 3, c = 1 / Math.sqrt(9 * d);
+    for (;;) { let x, v; do { x = normal(rng); v = 1 + c * x; } while (v <= 0); v = v * v * v; const u = rng();
+      if (u < 1 - 0.0331 * x * x * x * x || Math.log(u) < 0.5 * x * x + d * (1 - v + Math.log(v))) return d * v; }
+  }
+  const beta = (a, b, rng) => { const x = gamma(a, rng), y = gamma(b, rng); return x / (x + y); };
+  const lgamma = z => { const g = 7, c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+    if (z < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * z)) - lgamma(1 - z); z -= 1; let x = c[0]; for (let i = 1; i < g + 2; i++) x += c[i] / (z + i); const t = z + g + 0.5; return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(x); };
+  const median = a => { if (!a.length) return 0; const s = a.slice().sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+  const quantile = (a, q) => { if (!a.length) return 0; const s = a.slice().sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(q * s.length))]; };
+
+  /* ---------- 1. Personalization ---------- */
+  // Zero-party question (the visitor tells us), mapped to the Bekkers & Wiepking (2011) mechanisms.
+  const MOTIVES = {
+    love:  { label: "I just love animals",          persona: "heart",     mech: "altruism, empathy" },
+    gave:  { label: "I adopted or fostered",        persona: "gratitude", mech: "values, psychological benefits (warm glow)" },
+    count: { label: "I want my gift to count",      persona: "impact",    mech: "efficacy, awareness of need" },
+    look:  { label: "Just looking",                 persona: "quick",     mech: "low cost, low commitment" },
+  };
+  const PERSONAS = ["heart", "gratitude", "impact", "social", "quick"];
+
+  // Signals available WITHOUT any cookie or storage: URL, language, local time, screen class. Nothing here identifies a person.
+  function context(env) {
+    env = env || {};
+    const h = typeof env.hour === "number" ? env.hour : 12, dow = typeof env.dow === "number" ? env.dow : 3;
+    const src = env.ref ? "friend" : /^(email|newsletter)$/i.test(env.utm_medium || "") ? "email" : env.utm_source ? "campaign" : env.embed ? "embed" : "direct";
+    return { daypart: h < 6 ? "night" : h < 12 ? "morning" : h < 18 ? "day" : "evening", weekend: dow === 0 || dow === 6, source: src,
+             lang: String(env.lang || "en").slice(0, 2).toLowerCase(), small: !!env.small, returning: !!env.returning, anniversary: !!env.anniversary, longStay: !!env.longStay };
+  }
+  // Persona = what the visitor said (strongest) else a cautious guess from context. The bandit (below) learns what actually works per persona.
+  function personaOf(ctx, motive) {
+    if (motive && MOTIVES[motive]) return MOTIVES[motive].persona;
+    if (ctx.source === "friend") return "social";
+    if (ctx.source === "email" || ctx.returning) return "gratitude";
+    if (ctx.anniversary) return "gratitude";
+    if (ctx.longStay) return "impact";
+    return "heart";
+  }
+
+  /* ---------- 2. Experiments: contextual Thompson sampling with a holdout ---------- */
+  // Honest copy only: no fake urgency, no invented counts, no guilt framing. "social" shows a real count or is skipped.
+  const EXPERIMENTS = {
+    frame:  { metric: "conv",  arms: ["story", "impact", "social", "match"], doc: "What the card says first" },
+    ladder: { metric: "rev",   arms: ["low", "mid", "high"],                 doc: "Gift amount buttons and which is pre-selected" },
+    cta:    { metric: "conv",  arms: ["give", "named", "action"],            doc: "Button wording" },
+  };
+  const LADDERS = { low: { a: [1, 3, 5], def: 1 }, mid: { a: [2, 5, 10], def: 1 }, high: { a: [3, 5, 10], def: 1 } };
+  const CONTROL = { frame: "story", ladder: "mid", cta: "give" };
+  // Weak literature-informed priors (pseudo-counts, at most ~3 visits' weight). Real data overwrites them quickly.
+  const PRIORS = { heart: { frame: { story: 1 } }, impact: { frame: { impact: 1, match: 1 } }, social: { frame: { social: 1 } }, gratitude: { frame: { story: 1 } }, quick: { ladder: { low: 1 } } };
+
+  const POOL = 0.5;
+  function newPost() { return { v: 1, holdout: { n: 0, conv: 0, sum: 0 }, personalized: { n: 0, conv: 0, sum: 0 }, cells: {} }; }
+  function cell(post, exp, persona, arm) { const k = exp + "|" + persona + "|" + arm; return post.cells[k] || (post.cells[k] = { n: 0, conv: 0, sum: 0, sumsq: 0 }); }
+  function eligible(exp, arm, ctx) { if (exp === "frame" && arm === "match" && !ctx.match) return false; if (exp === "frame" && arm === "social" && !ctx.socialStat) return false; return true; }
+
+  function chooseArms(post, persona, ctx, rng, opts) {
+    opts = opts || {}; const holdout = opts.holdout !== undefined ? opts.holdout : (rng() < 0.1);
+    const arms = {};
+    for (const exp of Object.keys(EXPERIMENTS)) {
+      if (holdout) { arms[exp] = CONTROL[exp]; continue; }
+      let best = null, bestV = -Infinity;
+      for (const arm of EXPERIMENTS[exp].arms) {
+        if (!eligible(exp, arm, ctx || {})) continue;
+        // Partial pooling: this persona's counts plus POOL x everyone's counts, so sparse personas borrow strength from the whole audience.
+        const c0 = cell(post, exp, persona, arm), g = cell(post, exp, "*", arm), pri = (PRIORS[persona] && PRIORS[persona][exp] && PRIORS[persona][exp][arm]) || 0;
+        const c = { n: c0.n + POOL * g.n, conv: c0.conv + POOL * g.conv, sum: c0.sum + POOL * g.sum, sumsq: c0.sumsq + POOL * g.sumsq };
+        let v;
+        if (EXPERIMENTS[exp].metric === "conv") v = beta(1 + pri + c.conv, 1 + (c.n - c.conv), rng);
+        else { const n = c.n + 1, mean = (c.sum + pri * 2) / n, sd = Math.sqrt(Math.max(c.n > 1 ? (c.sumsq / c.n - (c.sum / c.n) ** 2) : 25, 0.25)); v = mean + sd / Math.sqrt(n) * normal(rng); }
+        if (v > bestV) { bestV = v; best = arm; }
+      }
+      arms[exp] = best || CONTROL[exp];
+    }
+    return { holdout, arms };
+  }
+  // Apply one anonymous event {t:"imp"|"gift", persona, arms, holdout, amount}. Counts only: no ids.
+  function ingest(post, ev) {
+    const grp = ev.holdout ? post.holdout : post.personalized, gift = ev.t === "gift";
+    if (!gift) grp.n++; else { grp.conv++; grp.sum += ev.amount || 0; }
+    for (const exp of Object.keys(EXPERIMENTS)) { const arm = ev.arms && ev.arms[exp]; if (!arm) continue; [ev.persona, "*"].forEach(pk => { const c = cell(post, exp, pk, arm);
+        if (!gift) c.n++; else { c.conv++; c.sum += ev.amount || 0; c.sumsq += (ev.amount || 0) ** 2; } }); }
+    return post;
+  }
+  // Gaussian arms need per-visit revenue (zeros included) for sumsq; approximate zero-visits contribute 0 to both sums, which is exact.
+  function mergePost(a, b) { const o = newPost(); [a, b].forEach(p => { if (!p) return; ["holdout", "personalized"].forEach(g => { o[g].n += p[g].n; o[g].conv += p[g].conv; o[g].sum += p[g].sum; });
+    Object.keys(p.cells).forEach(k => { const t = o.cells[k] || (o.cells[k] = { n: 0, conv: 0, sum: 0, sumsq: 0 }), s = p.cells[k]; t.n += s.n; t.conv += s.conv; t.sum += s.sum; t.sumsq += s.sumsq; }); }); return o; }
+  // Lift of personalized over the 10% holdout (revenue per visit), with a bootstrap-free normal approximation on conversion.
+  function lift(post) { const h = post.holdout, p = post.personalized; if (h.n < 30 || p.n < 30) return { ready: false, hn: h.n, pn: p.n };
+    const rh = h.sum / h.n, rp = p.sum / p.n, ch = h.conv / h.n, cp = p.conv / p.n, se = Math.sqrt(ch * (1 - ch) / h.n + cp * (1 - cp) / p.n);
+    return { ready: true, revPerVisitHoldout: rh, revPerVisitPersonalized: rp, revLift: rh ? rp / rh - 1 : null, convHoldout: ch, convPersonalized: cp, convDiff: cp - ch, z: se ? (cp - ch) / se : 0 }; }
+  function bestArms(post, persona) { const out = {}; for (const exp of Object.keys(EXPERIMENTS)) { let best = null, bv = -1;
+      for (const arm of EXPERIMENTS[exp].arms) { const c = post.cells[exp + "|" + persona + "|" + arm]; if (!c || c.n < 20) continue; const v = EXPERIMENTS[exp].metric === "conv" ? c.conv / c.n : c.sum / c.n; if (v > bv) { bv = v; best = { arm, n: c.n, value: v }; } }
+      out[exp] = best; } return out; }
+
+  /* ---------- 3. Copy: what each arm says ---------- */
+  function copyFor(arms, pet, ctx) {
+    const nm = pet.name, first = (pet.bio || "").split(/(?<=[.!?])\s/)[0] || "";
+    const F = {
+      story:  { title: `Meet ${nm}`, why: `${first} ${pet.days > 60 ? `${nm} has waited ${pet.days} days.` : ""} Your gift goes straight to ${nm}'s care.`.trim() },
+      impact: { title: `$2 feeds ${nm} for a day`, why: `A day of food for a ${pet.species} costs about $2. ${ctx && ctx.match ? "Sponsors match your gift 2x on this pet." : "Pick an amount and see what it covers."}` },
+      social: { title: `A friend wants you to meet ${nm}`, why: ctx && ctx.socialStat ? ctx.socialStat : "" },
+      match:  { title: `Your gift to ${nm} counts double`, why: `Sponsors match every gift 2x because ${nm} is likely to wait. Matching is capped by the sponsor fund.` },
+    };
+    const C = { give: amt => `Give $${amt}`, named: amt => `Give $${amt} to ${nm}`, action: amt => `Feed ${nm} · $${amt}` };
+    const f = F[arms.frame] || F.story, L = LADDERS[arms.ladder] || LADDERS.mid;
+    return { title: f.title, why: f.why, amounts: L.a, defIdx: L.def, cta: C[arms.cta] || C.give };
+  }
+
+  /* ---------- 4. Donor analytics ---------- */
+  // BG/NBD (Fader, Hardie & Lee 2005): non-contractual repeat giving. x = repeat gift days, tx = recency, T = age, all in weeks.
+  function bgnbdLL(p, d) { const r = p[0], al = p[1], a = p[2], b = p[3]; let ll = 0;
+    for (let i = 0; i < d.length; i++) { const x = d[i].x, tx = d[i].tx, T = d[i].T;
+      const a12 = lgamma(r + x) - lgamma(r) + r * Math.log(al) + lgamma(a + b) + lgamma(b + x) - lgamma(b) - lgamma(a + b + x);
+      const t3 = -(r + x) * Math.log(al + T), t4 = x > 0 ? Math.log(a / (b + x - 1)) - (r + x) * Math.log(al + tx) : -Infinity;
+      const m = Math.max(t3, t4); ll += a12 + m + Math.log(Math.exp(t3 - m) + Math.exp(t4 - m)); }
+    return ll; }
+  function nelderMead(f, x0, iters) { const n = x0.length; let S = [x0.slice()]; for (let i = 0; i < n; i++) { const p = x0.slice(); p[i] += 0.4; S.push(p); } let F = S.map(f);
+    for (let it = 0; it < iters; it++) { const idx = F.map((v, i) => i).sort((i, j) => F[i] - F[j]); S = idx.map(i => S[i]); F = idx.map(i => F[i]);
+      const c = new Array(n).fill(0); for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) c[j] += S[i][j] / n;
+      const pt = (t) => c.map((v, j) => v + t * (S[n][j] - v)), xr = pt(-1), fr = f(xr);
+      if (fr < F[0]) { const xe = pt(-2), fe = f(xe); if (fe < fr) { S[n] = xe; F[n] = fe; } else { S[n] = xr; F[n] = fr; } }
+      else if (fr < F[n - 1]) { S[n] = xr; F[n] = fr; }
+      else { const xc = pt(fr < F[n] ? -0.5 : 0.5), fc = f(xc); if (fc < Math.min(fr, F[n])) { S[n] = xc; F[n] = fc; } else for (let i = 1; i <= n; i++) { S[i] = S[0].map((v, j) => v + 0.5 * (S[i][j] - v)); F[i] = f(S[i]); } } }
+    return S[F.indexOf(Math.min.apply(null, F))]; }
+  function bgnbdFit(data) {   // params in log space; a is constrained > 1 so expected-count formulas exist
+    const unpack = z => [Math.exp(z[0]), Math.exp(z[1]), 1 + Math.exp(z[2]), Math.exp(z[3])];
+    const z = nelderMead(z => { const l = -bgnbdLL(unpack(z), data); return isFinite(l) ? l : 1e12; }, [Math.log(0.5), Math.log(10), Math.log(1), Math.log(1)], 600);
+    const p = unpack(z); return { r: p[0], alpha: p[1], a: p[2], b: p[3], ll: bgnbdLL(p, data), n: data.length }; }
+  function hyp2f1(a, b, c, z) { let s = 1, t = 1; for (let k = 0; k < 400; k++) { t *= (a + k) * (b + k) / ((c + k) * (k + 1)) * z; s += t; if (Math.abs(t) < 1e-12) break; } return s; }
+  function bgnbdPredict(m, x, tx, T, t) {   // P(alive) and expected repeat gift days in next t weeks
+    const r = m.r, al = m.alpha, a = m.a, b = m.b, k = x > 0 ? a / (b + x - 1) : 0;
+    const palive = 1 / (1 + (x > 0 ? k * Math.pow((al + T) / (al + tx), r + x) : 0));
+    const z = t / (al + T + t), e = ((a + b + x - 1) / (a - 1)) * (1 - Math.pow((al + T) / (al + T + t), r + x) * hyp2f1(r + x, b + x, a + b + x - 1, z));
+    const den = 1 + (x > 0 ? k * Math.pow((al + T) / (al + tx), r + x) : 0);
+    return { palive, expected: Math.max(0, e / den) }; }
+  function simBGNBD(n, m, Tw, rng) {   // used by tests and the CRM demo seed: gift days (weeks since start) per donor
+    const out = []; for (let i = 0; i < n; i++) { const lam = gamma(m.r, rng) / m.alpha, p = beta(m.a, m.b, rng), start = rng() * Tw * 0.8, T = Tw - start;
+      let t = 0, alive = true, ts = [0]; for (;;) { t += -Math.log(1 - rng()) / lam; if (t > T) break; ts.push(t); if (rng() < p) { alive = false; break; } } out.push({ start, T, ts, alive }); } return out; }
+
+  const sum = a => a.reduce((s, x) => s + x, 0);
+  function donorStats(d, gifts, now) {
+    const g = gifts.filter(x => x.donor === d.id).sort((a, b) => a.t - b.t), one = g.filter(x => x.kind !== "monthly");
+    const days = one.map(x => Math.floor(x.t / DAY)).filter((v, i, a) => a.indexOf(v) === i), first = g.length ? g[0].t : now;
+    const monthly = d.monthly && !d.monthly.cancelled ? d.monthly.amount : 0;
+    return { n: g.length, total: sum(g.map(x => x.amount)), last: g.length ? g[g.length - 1].t : null, first, recencyDays: g.length ? (now - g[g.length - 1].t) / DAY : null,
+             oneDays: days, x: Math.max(0, days.length - 1), tx: days.length ? (days[days.length - 1] - days[0]) / 7 : 0, T: (now - first) / DAY / 7, amounts: g.map(x => x.amount), monthly, gifts: g };
+  }
+  // Ask amount: the donor's own typical gift, nudged up one step but never above their 90th percentile (social-information studies show anchors far above past giving backfire).
+  function askAmount(st) { if (!st.amounts.length) return 5; const med = median(st.amounts), cap = quantile(st.amounts, 0.9), steps = [1, 2, 3, 5, 8, 10, 15, 20, 25, 35, 50, 75, 100];
+    const up = steps.find(s => s > med) || Math.ceil(med * 1.2); return Math.max(1, Math.min(Math.max(up, med), Math.max(cap, med))); }
+  function segmentOf(d, st, model, now) {
+    if (!st.n) return "prospect"; if (st.monthly) return st.recencyDays !== null && st.recencyDays > 75 ? "monthly-at-risk" : "monthly sponsor";
+    const pr = model ? bgnbdPredict(model, st.x, st.tx, st.T, 13) : { palive: 0.5 };
+    if (st.recencyDays <= 30 && st.n === 1) return "new"; if (pr.palive < 0.2) return "lapsed"; if (pr.palive < 0.5) return "at-risk";
+    return st.total >= 100 || st.n >= 5 ? "champion" : "active"; }
+  function scoreDonor(d, gifts, model, now) {
+    const st = donorStats(d, gifts, now), pr = model && st.n ? bgnbdPredict(model, st.x, st.tx, st.T, 13) : { palive: st.n ? 0.5 : 0, expected: 0 };
+    const ask = askAmount(st), seg = segmentOf(d, st, model, now);
+    return { id: d.id, seg, palive: pr.palive, expected90: pr.expected, ask, ev: pr.palive * Math.min(1, pr.expected) * ask, st }; }
+  function nextBestActions(donors, gifts, model, now, max) {
+    const acts = []; donors.forEach(d => { if (d.deleted) return; const s = scoreDonor(d, gifts, model, now), st = s.st;
+      const consent = d.consent && d.consent.email, name = d.name || "friend";
+      if (st.last && now - st.last < 2 * DAY && !d.thanked) acts.push({ donor: d.id, kind: "thank", why: `First gift ${Math.round((now - st.last) / 3600000)}h ago: thank within 48h (strongest lever for a second gift).`, value: 100 + st.total, consent });
+      if (s.seg === "at-risk" && st.total >= 25) acts.push({ donor: d.id, kind: "personal-note", why: `Gave $${Math.round(st.total)} total, ${Math.round(st.recencyDays)} days quiet, P(still engaged) ${(s.palive * 100).toFixed(0)}%. A personal note beats a mass email.`, value: 60 + st.total / 5, consent });
+      if (s.seg === "monthly-at-risk") acts.push({ donor: d.id, kind: "save-monthly", why: "Monthly sponsor with no recent activity: send an impact update.", value: 70, consent });
+      if (s.seg === "active" && !st.monthly && st.n >= 2) acts.push({ donor: d.id, kind: "monthly-ask", why: `${st.n} gifts so far, no monthly gift yet. Suggest $${Math.max(3, Math.min(10, Math.round(s.ask)))}/month.`, value: 40 + s.ev * 10, consent });
+      if (s.seg === "champion") acts.push({ donor: d.id, kind: "steward", why: "Top supporter: share a rescuer update and ask for a referral.", value: 50 + st.total / 10, consent });
+    });
+    return acts.sort((a, b) => b.value - a.value).slice(0, max || 25); }
+  // Template "brief" before reaching out. Deterministic, free, and always explains itself (cf. Salesforce Donor Engagement Agent, Bloomerang Recommendations).
+  function brief(d, gifts, model, now) { const s = scoreDonor(d, gifts, model, now), st = s.st, pets = [...new Set(st.gifts.map(g => g.pet))];
+    const when = t => new Date(t).toISOString().slice(0, 10);
+    return [`${d.name || "Supporter"} · ${s.seg}${st.monthly ? ` · $${st.monthly}/mo` : ""}`,
+      st.n ? `${st.n} gift${st.n > 1 ? "s" : ""}, $${Math.round(st.total)} total, first ${when(st.first)}, last ${when(st.last)}.` : "No gifts yet.",
+      pets.length ? `Gave to: ${pets.slice(0, 4).join(", ")}.` : "",
+      st.n ? `Chance still engaged ${(s.palive * 100).toFixed(0)}%. Expected gifts in the next 90 days: ${s.expected90.toFixed(2)}.` : "",
+      `Suggested ask: $${s.ask}. ${d.motive && MOTIVES[d.motive] ? "Said they came because: " + MOTIVES[d.motive].label + "." : ""}`,
+      d.consent && d.consent.email ? "Email consent on file." : "No email consent: do not email."].filter(Boolean).join("\n"); }
+
+  /* ---------- 5. Journeys: automated, consent-gated, capped ---------- */
+  const JOURNEYS = {
+    welcome:   { name: "Thank you and first impact", trigger: "first-gift", steps: [
+      { day: 0, id: "thanks",  subject: ["Thank you, {name}", "{pet} says thank you"], body: "Your ${amount} gift to {pet} is in. Here is what it does: it goes to {pet}'s care at {shelter}. Your receipt is attached to this message." },
+      { day: 7, id: "update",  subject: ["How {pet} is doing"], body: "A quick update on {pet}: {update}. Thank you for being part of it." },
+      { day: 21, id: "monthly", subject: ["Keep {pet}'s bowl full?", "A small monthly gift for {pet}"], body: "If you would like to keep helping, a monthly gift of ${ask} is the easiest way. Cancel any time from your gift page.", cond: d => !d.monthly } ] },
+    monthly:   { name: "Monthly sponsor care", trigger: "monthly-start", steps: [
+      { day: 0, id: "welcome", subject: ["Welcome, sponsor of {pet}"], body: "You now sponsor {pet} ${amount} a month. Cancel or change any time from your gift page." },
+      { day: 30, id: "impact", subject: ["Your month with {pet}"], body: "Here is what your monthly gift did for {pet}: {update}." } ] },
+    winback:   { name: "Win-back (gentle)", trigger: "at-risk", steps: [
+      { day: 0, id: "miss", subject: ["Thinking of {pet}"], body: "It has been a while. {pet}'s story moved on: {update}. If you'd like, one small gift of ${ask} keeps it going. No pressure." } ] },
+    anniversary: { name: "Adoption anniversary", trigger: "anniversary", steps: [
+      { day: 0, id: "anniv", subject: ["{pet} was adopted a year ago today"], body: "Celebrate with a small gift for the next rescue: ${ask}." } ] },
+  };
+  const CAP = { perWeek: 1, quietStart: 21, quietEnd: 8 };
+  function render(tpl, v) { return String(tpl).replace(/\$?\{(\w+)\}/g, (m, k) => (m[0] === "$" ? "$" : "") + (v[k] !== undefined ? v[k] : m)); }
+  function localHour(now, tzMin) { return new Date(now + (tzMin || 0) * 60000).getUTCHours(); }
+  // Plans messages that are due. Returns {send:[...], skipped:[{donor, why}]}. Never sends: a delivery adapter does that after review.
+  function planMessages(state, model, now, rng) {
+    const send = [], skipped = [], sentLog = state.outbox || []; rng = rng || Math.random;
+    state.donors.forEach(d => { if (d.deleted) return; const s = scoreDonor(d, state.gifts, model, now), mine = sentLog.filter(m => m.donor === d.id);
+      const consider = (jid, startT) => { const J = JOURNEYS[jid]; J.steps.forEach(step => {
+          const due = startT + step.day * DAY; if (now < due || now - due > (step.id === "thanks" ? 2 : 7) * DAY || mine.some(m => m.journey === jid && m.step === step.id && m.start === startT)) return;
+          const why = !d.consent || !d.consent.email ? "no email consent" : d.unsubscribed ? "unsubscribed" : step.cond && step.cond(d) === false ? "condition not met" : null;
+          if (why) { skipped.push({ donor: d.id, journey: jid, step: step.id, why }); return; }
+          const wk = mine.filter(m => now - m.t < 7 * DAY && m.journey !== "receipt").length + send.filter(m => m.donor === d.id).length;
+          if (wk >= CAP.perWeek && step.id !== "thanks") { skipped.push({ donor: d.id, journey: jid, step: step.id, why: "weekly frequency cap" }); return; }
+          const h = localHour(now, d.tzMin); if ((h >= CAP.quietStart || h < CAP.quietEnd) && step.id !== "thanks") { skipped.push({ donor: d.id, journey: jid, step: step.id, why: "quiet hours" }); return; }
+          const vars = { name: d.name || "friend", pet: s.st.gifts.length ? s.st.gifts[s.st.gifts.length - 1].pet : "your pet", amount: s.st.gifts.length ? s.st.gifts[s.st.gifts.length - 1].amount : 5, ask: s.ask, shelter: state.shelter || "the shelter", update: state.update || "settling in and eating well" };
+          const sub = step.subject, subIdx = state.subjectPick ? state.subjectPick(jid + step.id, sub.length) : Math.floor(rng() * sub.length);
+          send.push({ donor: d.id, to: d.email, journey: jid, step: step.id, start: startT, subjectIdx: subIdx, subject: render(sub[subIdx], vars), body: render(step.body, vars) + "\n\nUnsubscribe: {unsubscribe_link}", t: now }); }); };
+      if (s.st.first && s.st.n) consider("welcome", s.st.first);
+      if (d.monthly && !d.monthly.cancelled) consider("monthly", d.monthly.since);
+      if (s.seg === "at-risk" && s.st.total >= 5 && !(mine.some(m => m.journey === "winback" && now - m.t < 120 * DAY))) consider("winback", now);
+    }); return { send, skipped }; }
+
+  /* ---------- 6. Synthetic demo data (clearly synthetic: example.org emails) ---------- */
+  const FIRST = ["Ava", "Ben", "Chloe", "Dan", "Eli", "Fay", "Gus", "Hana", "Ivy", "Jon", "Kai", "Lena", "Max", "Nora", "Omar", "Pia", "Quinn", "Rae", "Sam", "Tess", "Uma", "Vic", "Wren", "Xia", "Yan", "Zoe"];
+  const PETS = ["Mochi", "Bobo", "Kiki", "Pip", "Rusty"];
+  function seedCRM(now, n, seed) { const rng = rngFrom(seed || 7), TRUE = { r: 0.5, alpha: 9, a: 1.6, b: 3.2 }, Tw = 78, donors = [], gifts = [];
+    const sims = simBGNBD(n, TRUE, Tw, rng); let gid = 1;
+    sims.forEach((s, i) => { const id = "d" + (i + 1), usual = [2, 3, 5, 5, 10][Math.floor(rng() * 5)], motive = ["love", "love", "gave", "count", "look"][Math.floor(rng() * 5)], t0 = now - (Tw - s.start) * 7 * DAY;
+      const d = { id, name: FIRST[i % FIRST.length] + " " + String.fromCharCode(65 + (i * 7) % 26) + ".", email: `donor${i + 1}@example.org`, consent: { email: rng() < 0.72, at: t0 }, motive, tzMin: [-300, -300, -360, -480, 0][i % 5], created: t0, source: ["direct", "friend", "email", "campaign"][Math.floor(rng() * 4)] };
+      s.ts.forEach(w => gifts.push({ id: "g" + gid++, donor: id, pet: PETS[Math.floor(rng() * 5)], amount: Math.max(1, usual + (rng() < 0.2 ? 2 : 0)), kind: "one-time", t: t0 + w * 7 * DAY, campaign: "always-on", source: d.source }));
+      if (rng() < 0.12) { const since = t0 + 2 * DAY, months = Math.min(18, Math.floor((now - since) / (30 * DAY))), keep = Math.floor(-Math.log(1 - rng()) / 0.05); const amount = [3, 5, 10][Math.floor(rng() * 3)], run = Math.min(months, keep);
+        d.monthly = { amount, since, cancelled: run < months ? since + run * 30 * DAY : null, pet: PETS[i % 5] }; for (let k = 0; k <= run; k++) gifts.push({ id: "g" + gid++, donor: id, pet: d.monthly.pet, amount, kind: "monthly", t: since + k * 30 * DAY, campaign: "monthly", source: d.source }); }
+      if (d.consent.email === false) d.unsubscribed = false; donors.push(d); });
+    gifts.sort((a, b) => a.t - b.t); return { donors, gifts: gifts.filter(g => g.t <= now), outbox: [], shelter: "Demo Shelter", truth: TRUE }; }
+  // Honest simulator for the learning A/B: true conversion per persona x frame x ladder x cta, used to measure regret. Synthetic by construction.
+  function trueResponse(persona, arms, rng) {
+    const base = { heart: .07, gratitude: .09, impact: .06, social: .06, quick: .05 }[persona];
+    const fb = { story: { heart: 1.25, gratitude: 1.1 }, impact: { impact: 1.3, quick: 1.1 }, social: { social: 1.35 }, match: { impact: 1.25, quick: 1.15, gratitude: 1.1 } };
+    const f = (fb[arms.frame] && fb[arms.frame][persona]) || 1, c = { give: 1, named: 1.08, action: persona === "heart" ? 1.12 : 0.96 }[arms.cta];
+    const lad = { low: { quick: 1.2, base: .92 }, mid: { base: 1 }, high: { gratitude: 1.1, impact: .85, base: .8 } }[arms.ladder], l = lad[persona] || lad.base;
+    const pConv = Math.min(0.5, base * f * c * (arms.ladder === "high" ? 0.9 : arms.ladder === "low" ? 1.1 : 1));
+    const amt = (persona === "gratitude" ? [3, 5, 10] : [2, 5, 10]); const mean = { low: 2.4, mid: 4.6, high: 6.4 }[arms.ladder] * (persona === "quick" ? 0.8 : 1) * (arms.ladder === "high" && persona === "impact" ? 0.7 : 1);
+    return { pConv, mean }; }
+
+  return { MOTIVES, PERSONAS, EXPERIMENTS, LADDERS, CONTROL, JOURNEYS, CAP, rngFrom, gamma, beta, median, quantile, context, personaOf, newPost, chooseArms, ingest, mergePost, lift, bestArms, copyFor,
+           bgnbdFit, bgnbdLL, bgnbdPredict, simBGNBD, donorStats, askAmount, scoreDonor, nextBestActions, brief, planMessages, seedCRM, trueResponse, render, DAY };
+});

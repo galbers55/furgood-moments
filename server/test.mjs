@@ -1,0 +1,22 @@
+// End-to-end check of the server API on a temp file. Run: node server/test.mjs
+import assert from "node:assert/strict"; import http from "node:http"; import fs from "node:fs"; import os from "node:os";
+process.env.FG_DATA = os.tmpdir() + "/fg-test-" + process.pid + ".json"; process.env.FG_ADMIN_TOKEN = "t0ken"; process.env.FG_SECRET = "s3cret";
+const { handler } = await import("./server.mjs"); const FG = (await import("../fg-core.js")).default;
+const srv = http.createServer(handler).listen(0); const base = "http://127.0.0.1:" + srv.address().port;
+const call = async (m, p, b, h) => { const r = await fetch(base + p, { method: m, body: b ? JSON.stringify(b) : undefined, headers: h }); return { s: r.status, j: await r.json().catch(() => null) }; };
+const A = { authorization: "Bearer t0ken" };
+let r = await call("POST", "/v1/events", { t: "imp", persona: "heart", holdout: false, arms: { frame: "story", ladder: "mid", cta: "give" } }); assert.equal(r.s, 202);
+r = await call("POST", "/v1/events", { t: "imp", persona: "evil", holdout: false, arms: { frame: "story", ladder: "mid", cta: "give" } }); assert.equal(r.s, 400);
+r = await call("POST", "/v1/events", { t: "gift", persona: "heart", holdout: false, amount: 1e6, arms: { frame: "story", ladder: "mid", cta: "give" } }); assert.equal(r.s, 400);
+r = await call("GET", "/experiments.json"); assert.equal(r.j.personalized.n, 1);
+r = await call("POST", "/v1/gifts", { email: "a@example.org", amount: 5, kind: "monthly", pet: "Mochi", consentEmail: true }); assert.equal(r.s, 201); const manage = r.j.manage, id = r.j.donor;
+assert.equal((await call("GET", "/v1/donors")).s, 401); assert.equal((await call("GET", "/v1/donors", null, { authorization: "Bearer nope" })).s, 401);
+r = await call("GET", "/v1/donors", null, A); assert.equal(r.j.length, 1); assert.equal(r.j[0].segment, "monthly sponsor");
+r = await call("POST", "/v1/jobs/nightly", {}, A); assert.equal(r.s, 200); assert.ok(r.j.queued >= 1, "welcome message queued");
+r = await call("GET", "/v1/outbox", null, A); assert.match(r.j[0].subject, /Thank you|Mochi/); assert.ok(r.j[0].body.includes("Unsubscribe"));
+r = await call("GET", manage); assert.equal(r.j.gifts.length, 1); assert.equal((await call("GET", `/v1/me?d=${id}&sig=bad`)).s, 403);
+assert.equal((await call("POST", manage, { action: "cancel-monthly" })).s, 200); assert.ok((await call("GET", manage)).j.donor.monthly.cancelled);
+assert.equal((await call("GET", `/v1/unsubscribe?d=${id}&sig=bad`)).s, 403);
+r = await call("POST", manage, { action: "erase" }); assert.equal(r.s, 200); assert.equal((await call("GET", "/v1/donors", null, A)).j.length, 0);
+assert.ok(!fs.readFileSync(process.env.FG_DATA, "utf8").includes("a@example.org"), "email erased from store");
+console.log("server tests passed"); srv.close(); fs.unlinkSync(process.env.FG_DATA);
