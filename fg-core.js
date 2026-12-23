@@ -213,7 +213,7 @@
     state.donors.forEach(d => { if (d.deleted) return; const s = scoreDonor(d, state.gifts, model, now), mine = sentLog.filter(m => m.donor === d.id);
       const consider = (jid, startT) => { const J = JOURNEYS[jid]; J.steps.forEach(step => {
           const due = startT + step.day * DAY; if (now < due || now - due > (step.id === "thanks" ? 2 : 7) * DAY || mine.some(m => m.journey === jid && m.step === step.id && m.start === startT)) return;
-          const why = !d.consent || !d.consent.email ? "no email consent" : d.unsubscribed ? "unsubscribed" : step.cond && step.cond(d) === false ? "condition not met" : null;
+          const why = !d.consent || !d.consent.email ? "no email consent" : d.unsubscribed ? "unsubscribed" : d.pausedUntil && d.pausedUntil > now ? "journeys paused" : step.cond && step.cond(d) === false ? "condition not met" : null;
           if (why) { skipped.push({ donor: d.id, journey: jid, step: step.id, why }); return; }
           const wk = mine.filter(m => now - m.t < 7 * DAY && m.journey !== "receipt").length + send.filter(m => m.donor === d.id).length;
           if (wk >= CAP.perWeek && step.id !== "thanks") { skipped.push({ donor: d.id, journey: jid, step: step.id, why: "weekly frequency cap" }); return; }
@@ -314,7 +314,7 @@
     AUTO_RULES.forEach(r => { const level = policyLevel(P, r); if (level === "off") return; r.pick(c).forEach(it => {
       const d = it.d; if (done(state, it.key) || seen.has(it.key)) return;
       const x = donors.find(z => z.d.id === d.id), consentOk = d.consent && d.consent.email && !d.unsubscribed && /^[^@\s]+@[^@\s]+$/.test(d.email || "");
-      if (d.unsubscribed) return skip("unsubscribed"); if (!r.transactional && !consentOk) return skip("no email consent");
+      if (d.unsubscribed) return skip("unsubscribed"); if (d.pausedUntil && d.pausedUntil > now) return skip("journeys paused after a signal"); if (!r.transactional && !consentOk) return skip("no email consent");
       if (r.transactional && !/^[^@\s]+@[^@\s]+$/.test(d.email || "")) return skip("no email address");
       if ((d.tags || []).some(t => P.g.excludeTags.includes(t))) return skip("excluded tag"); if (!r.transactional && inHoldout(d.id, P.g.holdoutPct)) return skip("holdout (measuring lift)");
       const pet = it.pet || (x.st.gifts.length ? x.st.gifts[x.st.gifts.length - 1].pet : "") || "your pet", ask = Math.max(3, Math.min(P.g.maxAsk, Math.round(x.ask)));
@@ -368,6 +368,76 @@
       holdoutReadPct: rph ? +(100 * (rpd / rph - 1)).toFixed(1) : null,         // what the standing holdout alone would have read: very noisy at this size
       revPer1000Emails: sentN ? +(1000 * paired.inc / sentN).toFixed(0) : 0, unsubRatePct: sentN ? +(100 * treat.unsub / sentN).toFixed(2) : 0 }; }
 
+  /* ---------- 11. Inbox to tasks: local, rules-based extractor (no LLM, nothing uploaded) ---------- */
+  // Reads pasted email threads or meeting transcripts and PROPOSES tasks, notes and donor signals. A person approves each one.
+  // Only the extracted action and a short quote are kept; the raw text is never stored. Matching is exact on email or full name (first name + last initial).
+  const WD = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"], MON = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+  function dueFrom(text, now) {   // returns { t, phrase } or null. Weekday names mean the NEXT such day (not today); "end of day" means 17:00 today.
+    const s = text.toLowerCase(), at = (d, h) => { const x = new Date(d); x.setUTCHours(h === undefined ? 17 : h, 0, 0, 0); return x.getTime(); }; let m;
+    if ((m = s.match(/\b(\d{4})-(\d{2})-(\d{2})\b/))) return { t: Date.UTC(+m[1], +m[2] - 1, +m[3], 17), phrase: m[0] };
+    if ((m = s.match(/\b(?:on |by )?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? (\d{1,2})(?:st|nd|rd|th)?\b/))) { const d = new Date(now); let y = d.getUTCFullYear(), t = Date.UTC(y, MON.indexOf(m[1]), +m[2], 17); if (t < now - DAY) t = Date.UTC(y + 1, MON.indexOf(m[1]), +m[2], 17); return { t, phrase: m[0] }; }
+    if (/\b(today|end of day|eod|tonight)\b/.test(s)) return { t: at(now), phrase: s.match(/\b(today|end of day|eod|tonight)\b/)[0] };
+    if (/\btomorrow\b/.test(s)) return { t: at(now + DAY), phrase: "tomorrow" };
+    if ((m = s.match(/\bin (\d{1,2}) (day|days|week|weeks)\b/))) return { t: at(now + (+m[1]) * (m[2][0] === "w" ? 7 : 1) * DAY), phrase: m[0] };
+    if (/\b(end of (the )?week|eow)\b/.test(s)) { const d = new Date(now), add = (5 - d.getUTCDay() + 7) % 7 || 7; return { t: at(now + add * DAY), phrase: "end of week" }; }
+    if (/\bnext week\b/.test(s)) { const d = new Date(now), add = (8 - d.getUTCDay()) % 7 || 7; return { t: at(now + add * DAY), phrase: "next week" }; }
+    if ((m = s.match(/\b(?:by |on |this |next |before )?(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/))) { const d = new Date(now), add = (WD.indexOf(m[1]) - d.getUTCDay() + 7) % 7 || 7; return { t: at(now + add * DAY), phrase: m[0] }; }
+    return null; }
+  const SIGNALS = [
+    { type: "stop", label: "Asked to stop emails", re: /\b(stop (emailing|sending|contacting|writing)|do(?:n't| not) (email|contact|write to) me|remove me (from|off)|take me off|unsubscribe me|no more (emails|messages))\b/i, act: "Turn off email consent and pause journeys for this donor" },
+    { type: "moved", label: "Moved or new address", re: /\b(i(?:'ve| have)? moved|we(?:'ve| have)? moved|moving (to|away)|new address|changed (my|our) (address|email|number)|my new (email|number|address))\b/i, act: "Update contact details; pause journeys for 14 days" },
+    { type: "pledge", label: "Change to a pledge or monthly gift", re: /\b((cancel|pause|stop|lower|reduce|increase|raise|change|update|skip) (my|our|the) (monthly|recurring|pledge|donation|gift|sponsorship)|(can|could) (i|we) (give|donate|pledge) (less|more|monthly))\b/i, act: "Task for the fundraiser; pause journeys for 14 days" },
+    { type: "complaint", label: "Complaint or unhappy", re: /\b(complain\w*|unhappy|disappointed|upset|not happy|angry|frustrated|unacceptable|refund|wrong amount|charged (me )?twice|never received)\b/i, act: "High-priority call task; pause journeys for 30 days" },
+    { type: "gentle", label: "Sensitive news (handle gently)", re: /\b(passed away|died|funeral|in memory of|lost (my|our) (dog|cat|pet|mum|mom|dad|husband|wife))\b/i, act: "Add a gentle-tone note; pause journeys for 14 days" }];
+  const ACT_RE = /\b(i(?:'ll| will)|we(?:'ll| will)|i can|can you|could you|would you|please|need(?:s)? to|has to|have to|must|should|action item|todo|to-do|follow(?:ing)? up|send (him|her|them|over|a)|call (him|her|them)|reply to|schedule|set up|remind|check (with|on)|confirm|prepare|draft|book|arrange)\b/i;
+  function splitUnits(text) { const units = []; String(text || "").split(/\r?\n/).forEach(line => { const raw = line.trim(); if (!raw) return; let speaker = null, body = raw, m;
+      if ((m = raw.match(/^(?:\[?\d{1,2}:\d{2}(?::\d{2})?\]?\s*)?([A-Z][A-Za-z.'-]+(?: [A-Z][A-Za-z.'-]*){0,2}):\s+(.*)$/)) && !/^(from|to|cc|bcc|sent|date|subject|re|fwd|action item|todo)$/i.test(m[1])) { speaker = m[1]; body = m[2]; }
+      if (/^(from|to|cc|bcc|sent|date):/i.test(raw)) return; if (/^>/.test(raw)) return;   // headers and quoted replies are not new content
+      body.split(/(?<=[.!?])\s+(?=[A-Z"'(])/).forEach(sn => { sn = sn.trim(); if (sn.length > 3) units.push({ speaker, text: sn }); }); }); return units; }
+  function findDonors(text, donors) { const found = [], low = text.toLowerCase(), cnt = {}; donors.forEach(d => { if (!d.deleted && d.name) cnt[d.name.trim().toLowerCase()] = (cnt[d.name.trim().toLowerCase()] || 0) + 1; });
+    donors.forEach(d => { if (d.deleted) return; const em = (d.email || "").toLowerCase(), nm = (d.name || "").trim().toLowerCase(); let how = null;
+      if (em && low.includes(em)) how = "email"; else if (nm.length >= 5 && cnt[nm] === 1 && low.includes(nm)) how = "name";   // a name shared by two donors is never matched; use the email
+      if (how) found.push({ d, how }); }); return found; }
+  function extractInbox(text, kind, donors, now, opts) { opts = opts || {}; const units = splitUnits(text), out = { tasks: [], signals: [], notes: [], donors: [] }, matched = findDonors(text, donors), people = {};
+    matched.forEach(m => { people[m.d.id] = m; }); out.donors = matched.map(m => ({ id: m.d.id, name: m.d.name, how: m.how }));
+    const staff = (opts.staff || []).map(x => x.toLowerCase()), isStaff = n => !n || staff.length === 0 || staff.some(s => n.toLowerCase().includes(s) || s.includes(n.toLowerCase()));
+    const donorIn = u => { const f = findDonors(u.text + " " + (u.speaker || ""), donors); if (f.length) return f[0].d; if (u.speaker) { const sp = findDonors(u.speaker, donors); if (sp.length) return sp[0].d; } return matched.length === 1 ? matched[0].d : null; };
+    const seen = new Set();
+    units.forEach(u => { const q = u.text.length > 220 ? u.text.slice(0, 217) + "..." : u.text; let hit = false;
+      SIGNALS.forEach(sg => { if (sg.re.test(u.text) && !/\b(if|unless)\b.*\b(stop|moved)\b/i.test(u.text)) { const d = donorIn(u); if (!d) return; const key = sg.type + "|" + d.id; if (seen.has(key)) return; seen.add(key); out.signals.push({ type: sg.type, label: sg.label, act: sg.act, donor: d.id, quote: q, why: `Matched "${(u.text.match(sg.re) || [""])[0]}"` }); hit = true; } });
+      if (hit) return;
+      if (ACT_RE.test(u.text) && !/\?$/.test(u.text.trim()) || /^(action item|todo|to-do)\b/i.test(u.text) || (/\b(can|could|would) you\b/i.test(u.text))) {
+        let who = null, body = u.text.replace(/^(action item|todo|to-do)\s*[:\-]\s*/i, ""), m;
+        if ((m = body.match(/^([A-Z][a-z]+(?: [A-Z][a-z.]*)?) (?:will|to|can|should|needs to|is going to)\b/))) who = m[1]; else if (/\b(i(?:'ll| will)|i can)\b/i.test(body) && u.speaker) who = u.speaker; else if (/\b(can|could|would) you\b/i.test(body) && u.speaker) who = "(addressee)";
+        const due = dueFrom(u.text, now), d = donorIn(u), title = body.replace(/^(?:[A-Z][a-z]+(?: [A-Z][a-z.]*)? )?(?:will|to|can|should|needs to|is going to)\s+/, "").replace(/\b(i(?:'ll| will)|we(?:'ll| will))\s+/i, "").replace(/^(please|can you|could you|would you)\s+/i, "").replace(/[.!]+$/, "");
+        const key = "t|" + title.toLowerCase().slice(0, 60); if (seen.has(key) || title.length < 6) return; seen.add(key);
+        const urgent = /\b(urgent|asap|today|immediately)\b/i.test(u.text), mine = who && isStaff(who);
+        out.tasks.push({ title: title[0].toUpperCase() + title.slice(1, 140), who, due: due ? due.t : null, duePhrase: due ? due.phrase : null, donor: d ? d.id : null, quote: q, priority: urgent || (due && due.t - now < 2 * DAY) ? "high" : "normal", source: kind === "meeting" ? "meeting" : "email", why: `Looks like a commitment or request${due ? ` with a due date ("${due.phrase}")` : ""}${who ? `, for ${who}` : ""}.`, assignedToStaff: mine !== false }); } });
+    matched.forEach(m => { const d = m.d; const first = units.find(u => u.text.toLowerCase().includes((d.email || "~").toLowerCase()) || (d.name && u.text.includes(d.name))) || units[0]; if (first) out.notes.push({ donor: d.id, text: `${kind === "meeting" ? "Meeting" : "Email"} note: ${first.text.slice(0, 200)}`, quote: first.text.slice(0, 200), how: m.how }); });
+    return out; }
+  /* ---------- 11b. Calls: local sentiment and lead read (lexicon, no LLM). An inference that can be wrong; never decides anything about a person. ---------- */
+  const POS = ["thank you", "thanks", "love", "wonderful", "great", "appreciate", "happy", "glad", "amazing", "lovely", "grateful", "perfect", "excited", "delighted", "helpful", "kind"],
+    NEG = ["unhappy", "disappointed", "upset", "angry", "frustrated", "annoyed", "complain", "unacceptable", "terrible", "awful", "rude", "waiting forever", "not happy", "fed up", "cancel", "refund", "charged twice", "never received", "ridiculous", "worst", "sick of", "too many emails", "stop calling", "stop emailing"];
+  const LEADS = [{ type: "monthly", label: "Interested in giving monthly", re: /\b(give|donate|sponsor|pledge)\b[^.?!]{0,30}\bmonthly\b|\bmonthly (gift|giving|donation|sponsor\w*)\b|\bhow (do|can) i (set up|start) (a )?(monthly|recurring)\b/i },
+    { type: "volunteer", label: "Wants to volunteer", re: /\bvolunteer\w*\b/i }, { type: "sponsor", label: "Business or group sponsorship", re: /\b(my|our) (company|business|store|shop|clinic|school|church|club|team)\b[^.?!]{0,60}\b(sponsor|donate|support|help|fundrais\w*)\b|\bsponsor(ship)?\b/i },
+    { type: "match", label: "Employer or corporate match", re: /\b(employer|company|workplace)\b[^.?!]{0,40}\bmatch\w*\b|\bmatching gift\b/i }, { type: "adopt", label: "Asked about adopting or fostering", re: /\b(want|like|looking|interested|hoping|thinking|wish)\b[^.?!]{0,25}\b(adopt|foster)\w*|\b(adopt|foster)(ing)? (a|an|one|my first)\b|\bhow (do|can) i (adopt|foster)/i }];
+  function callSentiment(text) { const units = splitUnits(text).filter(u => !u.speaker || !/^(agent|staff|shelter|operator)/i.test(u.speaker) || true), pos = [], neg = []; let score = 0;
+    units.forEach(u => { const low = u.text.toLowerCase(), isAgent = u.speaker && /^(agent|staff|shelter|operator|maria|jon)\b/i.test(u.speaker) && false; if (isAgent) return;
+      POS.forEach(w => { if (low.includes(w)) { score++; if (pos.length < 4) pos.push({ word: w, quote: u.text.slice(0, 140) }); } }); NEG.forEach(w => { if (low.includes(w)) { score -= 2; if (neg.length < 4) neg.push({ word: w, quote: u.text.slice(0, 140) }); } }); });
+    const label = score <= -2 ? "negative" : score >= 3 ? "positive" : neg.length && pos.length ? "mixed" : score > 0 ? "positive" : score < 0 ? "negative" : "neutral"; return { label, score, pos, neg, note: "A word-list guess, not a judgement. It misses sarcasm and context. A person decides what to do." }; }
+  function analyzeCall(text, donors, now, opts) { opts = opts || {}; const ex = extractInbox(text, "call", donors, now, opts), sentiment = callSentiment(text), leads = [], units = splitUnits(text);
+    ex.tasks.forEach(t => t.source = "call"); const caller = ex.donors[0] || null;
+    LEADS.forEach(L => { const u = units.find(x => L.re.test(x.text)); if (u) leads.push({ type: L.type, label: L.label, quote: u.text.slice(0, 200), donor: caller ? caller.id : null, why: `Matched a ${L.type} phrase; caller-initiated, so this is a warm lead.` }); });
+    const complaint = ex.signals.some(s => s.type === "complaint" || s.type === "stop"), negative = sentiment.label === "negative" || complaint;
+    return Object.assign(ex, { sentiment, leads, caller, needsCallback: negative, callback: negative ? { title: "Call back: " + (caller ? (donors.find(d => d.id === caller.id) || {}).name || "caller" : "caller (unmatched)"), reason: complaint ? "Complaint or request to stop in the call." : "Negative tone in the call (word-list guess).", quote: (sentiment.neg[0] || (ex.signals[0] || {})).quote || "" } : null }); }
+
+  const SIGNAL_PAUSE = { stop: 365, moved: 14, pledge: 14, complaint: 30, gentle: 14 };
+  function applySignal(donor, type, quote, now, by) {   // call only after a person confirms. Consent can be withdrawn here; it is never granted here.
+    donor.pausedUntil = Math.max(donor.pausedUntil || 0, now + (SIGNAL_PAUSE[type] || 14) * DAY); donor.consentLog = donor.consentLog || [];
+    if (type === "stop") { donor.consent = { email: false, at: now }; donor.consentLog.push({ t: now, on: false, by: by || "staff", why: "Asked to stop (confirmed by staff): " + String(quote).slice(0, 120) }); }
+    if (type === "gentle") { donor.tags = (donor.tags || []).filter(t => t !== "gentle-tone").concat("gentle-tone"); }
+    return donor; }
+
   /* ---------- 6. Synthetic demo data (clearly synthetic: example.org emails) ---------- */
   const FIRST = ["Ava", "Ben", "Chloe", "Dan", "Eli", "Fay", "Gus", "Hana", "Ivy", "Jon", "Kai", "Lena", "Max", "Nora", "Omar", "Pia", "Quinn", "Rae", "Sam", "Tess", "Uma", "Vic", "Wren", "Xia", "Yan", "Zoe"];
   const PETS = ["Mochi", "Bobo", "Kiki", "Pip", "Rusty"];
@@ -391,10 +461,11 @@
     return { pConv, mean }; }
 
   // Staff roles: what each can do. Enforced by the staff app UI and, with real tokens, by the server.
-  const ROLES = { admin: ["view", "edit", "gift", "consent", "export", "import", "approve", "tasks", "campaigns", "settings", "erase", "audit"],
-                  fundraiser: ["view", "edit", "gift", "consent", "export", "approve", "tasks", "campaigns"],
-                  coordinator: ["view", "edit", "tasks"], viewer: ["view"] };
+  // pii = see emails and contact details; money = see gift amounts, totals and donor segments; notes = read and write donor notes.
+  const ROLES = { admin: ["view", "edit", "gift", "consent", "export", "import", "approve", "tasks", "notes", "campaigns", "settings", "erase", "audit", "pii", "money"],
+                  fundraiser: ["view", "edit", "gift", "consent", "export", "approve", "tasks", "notes", "campaigns", "pii", "money"],
+                  coordinator: ["view", "tasks", "notes"], viewer: ["view", "money"] };
   const can = (role, perm) => !!(ROLES[role] && ROLES[role].includes(perm));
-  return { POLICY, AUTO_RULES, inHoldout, health, autopilotRun, applyRun, msgFor, digest, warmProspects, prospectScore, prospectDraft, PROSPECT_CATS, SOURCES, simAutopilot, ASSUME, seedTeams, teamStats, teamLink, ROLES, can, MOTIVES, PERSONAS, EXPERIMENTS, LADDERS, CONTROL, JOURNEYS, CAP, rngFrom, gamma, beta, median, quantile, context, personaOf, newPost, chooseArms, ingest, mergePost, lift, bestArms, copyFor,
+  return { POLICY, AUTO_RULES, inHoldout, health, autopilotRun, applyRun, msgFor, digest, warmProspects, prospectScore, prospectDraft, PROSPECT_CATS, SOURCES, simAutopilot, ASSUME, extractInbox, analyzeCall, callSentiment, dueFrom, applySignal, SIGNALS, seedTeams, teamStats, teamLink, ROLES, can, MOTIVES, PERSONAS, EXPERIMENTS, LADDERS, CONTROL, JOURNEYS, CAP, rngFrom, gamma, beta, median, quantile, context, personaOf, newPost, chooseArms, ingest, mergePost, lift, bestArms, copyFor,
            bgnbdFit, bgnbdLL, bgnbdPredict, simBGNBD, donorStats, askAmount, scoreDonor, nextBestActions, brief, planMessages, seedCRM, trueResponse, render, DAY };
 });

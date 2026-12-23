@@ -43,7 +43,7 @@ r = await call("GET", "/v1/outbox", null, A); const q = r.j.find(m => m.status =
 assert.equal((await call("POST", `/v1/outbox/${q.id}/reject`, {}, FR)).j.status, "rejected");
 // autopilot
 r = await call("POST", "/v1/gifts", { email: "b@example.org", amount: 10, kind: "one-time", pet: "Kiki", consentEmail: true }); const idB = r.j.donor;
-r = await call("GET", "/v1/autopilot", null, VW); assert.equal(r.s, 200); assert.ok(r.j.rules.every(x => x.level !== "auto"), "defaults are never auto");
+r = await call("GET", "/v1/autopilot", null, FR); assert.equal(r.s, 200); assert.ok(r.j.rules.every(x => x.level !== "auto"), "defaults are never auto");
 assert.equal((await call("POST", "/v1/autopilot/policy", { levels: { thanks24: "auto" } }, FR)).s, 403, "only admin sets policy");
 assert.equal((await call("POST", "/v1/autopilot/policy", { levels: { thanks24: "yolo" } }, A)).s, 400);
 r = await call("POST", "/v1/jobs/nightly", {}, A); assert.equal(r.j.autopilot.sent, 0, "default suggest sends nothing");
@@ -51,10 +51,35 @@ assert.equal((await call("POST", "/v1/autopilot/policy", { levels: { thanks24: "
 assert.equal((await call("POST", "/v1/autopilot/policy", { kill: true }, A)).s, 200); r = await call("POST", "/v1/jobs/nightly", {}, A); assert.equal(r.j.autopilot.sent, 0, "kill switch blocks sends");
 // prospects: needs a legal basis; first touch is always a draft for a person and rate limited
 r = await call("POST", "/v1/prospects", { rows: [{ org: "Paws Vet", contact: "Sam", email: "sam@paws.example", source: "referral", basis: "b2b-contact", category: "veterinary", local: true }, { org: "NoBasis Co", email: "x@nb.example", source: "other", category: "corporate" }, { org: "", email: "bad" }] }, A); assert.equal(r.j.added, 2); assert.equal(r.j.bad, 1);
-r = await call("GET", "/v1/prospects", null, VW); const pv = r.j.cold.find(x => x.org === "Paws Vet"), nb = r.j.cold.find(x => x.org === "NoBasis Co"); assert.ok(pv.fit.score >= 80); assert.ok(nb.fit.blocked);
+r = await call("GET", "/v1/prospects", null, FR); const pv = r.j.cold.find(x => x.org === "Paws Vet"), nb = r.j.cold.find(x => x.org === "NoBasis Co"); assert.ok(pv.fit.score >= 80); assert.ok(nb.fit.blocked);
 assert.equal((await call("POST", "/v1/prospects/draft", { id: nb.id }, FR)).s, 409, "no basis, no draft"); assert.equal((await call("POST", "/v1/prospects/draft", { id: pv.id }, FR)).s, 201);
 r = await call("GET", "/v1/exceptions", null, FR); const ex = r.j.find(e => e.kind === "prospect"); assert.ok(ex && /STOP/.test(ex.body)); assert.equal((await call("POST", `/v1/exceptions/${ex.id}/approve`, {}, VW)).s, 403);
 assert.equal((await call("POST", `/v1/exceptions/${ex.id}/approve`, {}, FR)).s, 200); assert.ok((await call("GET", "/v1/outbox", null, A)).j.some(m => m.journey === "prospect" && m.status === "approved"));
-r = await call("POST", manage, { action: "erase" }); assert.equal(r.s, 200); assert.equal((await call("GET", "/v1/donors", null, A)).j.length, 1);
+// inbox, calls, signals
+assert.equal((await call("GET", "/v1/inbox/status", null, VW)).j.connected, false);
+assert.equal((await call("POST", "/v1/inbox/items", { kind: "task", donor: "nobody", title: "x", source: "email" }, FR)).s, 400, "unknown donor is not kept");
+r = await call("POST", "/v1/inbox/items", { kind: "task", donor: idB, title: "Send giving summary", source: "email", quote: "Could you send me the summary by Friday?", priority: "high", due: Date.now() + 86400000 }, FR); assert.equal(r.s, 201); assert.equal(r.j.source, "email");
+assert.equal((await call("POST", "/v1/inbox/items", { kind: "task", donor: idB, title: "x", source: "email" }, VW)).s, 403);
+assert.equal((await call("POST", "/v1/inbox/items", { kind: "lead", donor: idB, type: "monthly", quote: "How do I give monthly?", source: "call" }, FR)).s, 201);
+assert.equal((await call("POST", "/v1/calls", { donor: idB, sentiment: "negative", quote: "I was charged twice", leads: ["monthly"] }, FR)).s, 201); assert.equal((await call("POST", "/v1/calls", { donor: idB, sentiment: "great" }, FR)).s, 400);
+r = await call("GET", "/v1/calls", null, FR); assert.equal(r.j.calls.length, 1); assert.equal(r.j.trend[0].avg, -1); assert.ok(!JSON.stringify(r.j).includes("transcript"));
+assert.equal((await call("POST", `/v1/donors/${idB}/signal`, { type: "stop", quote: "please stop emailing me" }, VW)).s, 403); assert.equal((await call("POST", `/v1/donors/${idB}/signal`, { type: "bogus" }, FR)).s, 400);
+r = await call("POST", `/v1/donors/${idB}/signal`, { type: "stop", quote: "please stop emailing me" }, FR); assert.equal(r.s, 200); assert.ok(r.j.pausedUntil > Date.now());
+r = await call("GET", `/v1/donors/${idB}`, null, FR); assert.equal(r.j.consentLog.at(-1).on, false); assert.match(r.j.consentLog.at(-1).why, /confirmed by staff/);
+assert.equal((await call("POST", `/v1/donors/${idB}/clear-pause`, {}, FR)).s, 200);
+assert.equal((await call("DELETE", "/v1/inbox", null, FR)).s, 403, "only admin erases inbox data"); r = await call("DELETE", "/v1/inbox", null, A); assert.ok(r.j.erased >= 1); assert.equal((await call("GET", "/v1/calls", null, A)).j.calls.length, 0);
+// role x endpoint matrix: the server must return 403 exactly when the role lacks the permission (the page hides things, the server enforces)
+const ROLE_TOKEN = { admin: A, fundraiser: FR, coordinator: CO, viewer: VW };
+const M = [["GET", "/v1/donors", "view"], ["GET", "/v1/donors/ID", "view"], ["POST", "/v1/donors/ID/notes", "notes", { text: "t" }], ["POST", "/v1/donors/ID/consent", "consent", { on: true, why: "x" }], ["POST", "/v1/donors/ID/gifts", "gift", { amount: 1 }], ["DELETE", "/v1/donors/ID", "erase"],
+ ["GET", "/v1/tasks", "view"], ["POST", "/v1/tasks", "tasks", { donor: "ID", title: "m" }], ["GET", "/v1/actions", "approve"], ["GET", "/v1/outbox", "approve"], ["GET", "/v1/audit", "audit"], ["GET", "/v1/stats", "view"], ["POST", "/v1/jobs/nightly", "settings", {}],
+ ["GET", "/v1/autopilot", "approve"], ["POST", "/v1/autopilot/policy", "settings", { kill: false }], ["GET", "/v1/exceptions", "approve"], ["POST", "/v1/exceptions/nope/approve", "approve", {}], ["GET", "/v1/prospects", "approve"], ["POST", "/v1/prospects", "import", { rows: [] }], ["POST", "/v1/prospects/draft", "edit", { id: "nope" }], ["POST", "/v1/prospects/pnope/dnc", "edit", {}],
+ ["GET", "/v1/inbox/status", "view"], ["POST", "/v1/inbox/items", "tasks", { kind: "task", donor: "ID", title: "m", source: "email" }], ["GET", "/v1/calls", "pii"], ["POST", "/v1/calls", "edit", { donor: "ID", sentiment: "neutral" }], ["POST", "/v1/donors/ID/signal", "consent", { type: "gentle", quote: "q" }], ["POST", "/v1/donors/ID/clear-pause", "consent", {}], ["DELETE", "/v1/inbox", "erase"]];
+r = await call("POST", "/v1/gifts", { email: "m@example.org", amount: 5, kind: "one-time", pet: "Kiki", consentEmail: true }); const idM = r.j.donor;
+for (const [role0, tok] of Object.entries(ROLE_TOKEN)) for (const [m, path, perm, b] of M) { if (role0 === "admin" && (m === "DELETE")) continue; r = await call(m, path.replace("ID", idM), b, tok); const allowed = FG.can(role0, perm); assert.equal(r.s === 403, !allowed, `${role0} ${m} ${path} needs ${perm}, got ${r.s}`); assert.notEqual(r.s, 401); }
+// least privilege on data: contact details and money only for roles that have them
+r = await call("GET", "/v1/donors", null, CO); assert.ok(r.j.length >= 1 && r.j.every(x => x.email === undefined && x.total === undefined && x.segment === undefined), "coordinator sees names only");
+r = await call("GET", "/v1/donors", null, VW); assert.ok(r.j.every(x => x.email === undefined && x.total !== undefined), "viewer sees money, no contact details");
+r = await call("GET", `/v1/donors/${idM}`, null, VW); assert.equal(r.j.notes, undefined); assert.equal(r.j.email, undefined); r = await call("GET", `/v1/donors/${idM}`, null, CO); assert.equal(r.j.gifts, undefined); assert.ok(Array.isArray(r.j.notes));
+r = await call("POST", manage, { action: "erase" }); assert.equal(r.s, 200); assert.equal((await call("GET", "/v1/donors", null, A)).j.length, 2);
 assert.ok(!fs.readFileSync(process.env.FG_DATA, "utf8").includes("a@example.org"), "email erased from store");
 console.log("server tests passed"); srv.close(); fs.unlinkSync(process.env.FG_DATA);
