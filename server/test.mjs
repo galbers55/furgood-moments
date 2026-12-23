@@ -41,6 +41,20 @@ assert.equal((await call("GET", "/v1/audit", null, FR)).s, 403); r = await call(
 // approval path: re-consent is needed before a queued message can be approved
 r = await call("GET", "/v1/outbox", null, A); const q = r.j.find(m => m.status === "queued"); assert.equal((await call("POST", `/v1/outbox/${q.id}/approve`, {}, FR)).s, 409, "no consent -> cannot approve");
 assert.equal((await call("POST", `/v1/outbox/${q.id}/reject`, {}, FR)).j.status, "rejected");
-r = await call("POST", manage, { action: "erase" }); assert.equal(r.s, 200); assert.equal((await call("GET", "/v1/donors", null, A)).j.length, 0);
+// autopilot
+r = await call("POST", "/v1/gifts", { email: "b@example.org", amount: 10, kind: "one-time", pet: "Kiki", consentEmail: true }); const idB = r.j.donor;
+r = await call("GET", "/v1/autopilot", null, VW); assert.equal(r.s, 200); assert.ok(r.j.rules.every(x => x.level !== "auto"), "defaults are never auto");
+assert.equal((await call("POST", "/v1/autopilot/policy", { levels: { thanks24: "auto" } }, FR)).s, 403, "only admin sets policy");
+assert.equal((await call("POST", "/v1/autopilot/policy", { levels: { thanks24: "yolo" } }, A)).s, 400);
+r = await call("POST", "/v1/jobs/nightly", {}, A); assert.equal(r.j.autopilot.sent, 0, "default suggest sends nothing");
+assert.equal((await call("POST", "/v1/autopilot/policy", { levels: { thanks24: "auto" }, g: { dailySendCap: 99999, maxAsk: 1 } }, A)).s, 200); r = await call("GET", "/v1/autopilot", null, A); assert.equal(r.j.g.dailySendCap, 500, "limits are clamped"); assert.equal(r.j.g.maxAsk, 3);
+assert.equal((await call("POST", "/v1/autopilot/policy", { kill: true }, A)).s, 200); r = await call("POST", "/v1/jobs/nightly", {}, A); assert.equal(r.j.autopilot.sent, 0, "kill switch blocks sends");
+// prospects: needs a legal basis; first touch is always a draft for a person and rate limited
+r = await call("POST", "/v1/prospects", { rows: [{ org: "Paws Vet", contact: "Sam", email: "sam@paws.example", source: "referral", basis: "b2b-contact", category: "veterinary", local: true }, { org: "NoBasis Co", email: "x@nb.example", source: "other", category: "corporate" }, { org: "", email: "bad" }] }, A); assert.equal(r.j.added, 2); assert.equal(r.j.bad, 1);
+r = await call("GET", "/v1/prospects", null, VW); const pv = r.j.cold.find(x => x.org === "Paws Vet"), nb = r.j.cold.find(x => x.org === "NoBasis Co"); assert.ok(pv.fit.score >= 80); assert.ok(nb.fit.blocked);
+assert.equal((await call("POST", "/v1/prospects/draft", { id: nb.id }, FR)).s, 409, "no basis, no draft"); assert.equal((await call("POST", "/v1/prospects/draft", { id: pv.id }, FR)).s, 201);
+r = await call("GET", "/v1/exceptions", null, FR); const ex = r.j.find(e => e.kind === "prospect"); assert.ok(ex && /STOP/.test(ex.body)); assert.equal((await call("POST", `/v1/exceptions/${ex.id}/approve`, {}, VW)).s, 403);
+assert.equal((await call("POST", `/v1/exceptions/${ex.id}/approve`, {}, FR)).s, 200); assert.ok((await call("GET", "/v1/outbox", null, A)).j.some(m => m.journey === "prospect" && m.status === "approved"));
+r = await call("POST", manage, { action: "erase" }); assert.equal(r.s, 200); assert.equal((await call("GET", "/v1/donors", null, A)).j.length, 1);
 assert.ok(!fs.readFileSync(process.env.FG_DATA, "utf8").includes("a@example.org"), "email erased from store");
 console.log("server tests passed"); srv.close(); fs.unlinkSync(process.env.FG_DATA);

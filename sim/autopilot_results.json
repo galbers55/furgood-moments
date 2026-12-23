@@ -1,0 +1,102 @@
+{
+ "note": "Assumption-driven projection on synthetic donors; not evidence.",
+ "assumptions": {
+  "thanks24": {
+   "lift": 0.05,
+   "unsub": 0.001
+  },
+  "update7": {
+   "lift": 0.02,
+   "unsub": 0.001
+  },
+  "upgrade": {
+   "lift": 0.04,
+   "unsub": 0.003,
+   "monthly": true
+  },
+  "savemonthly": {
+   "lift": 0.03,
+   "unsub": 0.002
+  },
+  "winback": {
+   "lift": 0.03,
+   "unsub": 0.004
+  },
+  "anniv": {
+   "lift": 0.04,
+   "unsub": 0.002
+  },
+  "longstay": {
+   "lift": 0.04,
+   "unsub": 0.003
+  },
+  "yearend": {
+   "lift": 0.02,
+   "unsub": 0.0005
+  },
+  "teamnudge": {
+   "lift": 0.03,
+   "unsub": 0.002
+  },
+  "matchnudge": {
+   "lift": 0.05,
+   "unsub": 0.003
+  },
+  "invite": {
+   "lift": 0.03,
+   "unsub": 0.004
+  }
+ },
+ "seeds": [
+  {
+   "seed": 3,
+   "sends": 1045,
+   "exceptions": 317,
+   "unsubRatePct": 0.48,
+   "expectedLiftPct": 0.4,
+   "holdoutReadPct": 74.8,
+   "extraUsdPer1000Emails": 2
+  },
+  {
+   "seed": 4,
+   "sends": 945,
+   "exceptions": 300,
+   "unsubRatePct": 0.11,
+   "expectedLiftPct": 2.9,
+   "holdoutReadPct": 2.8,
+   "extraUsdPer1000Emails": 13
+  },
+  {
+   "seed": 5,
+   "sends": 1095,
+   "exceptions": 311,
+   "unsubRatePct": 0.18,
+   "expectedLiftPct": 4.7,
+   "holdoutReadPct": -14.6,
+   "extraUsdPer1000Emails": 26
+  },
+  {
+   "seed": 6,
+   "sends": 1001,
+   "exceptions": 290,
+   "unsubRatePct": 0.3,
+   "expectedLiftPct": 3.5,
+   "holdoutReadPct": 155.1,
+   "extraUsdPer1000Emails": 15
+  },
+  {
+   "seed": 7,
+   "sends": 965,
+   "exceptions": 297,
+   "unsubRatePct": 0.1,
+   "expectedLiftPct": 2.8,
+   "holdoutReadPct": 41.4,
+   "extraUsdPer1000Emails": 17
+  }
+ ],
+ "mean": {
+  "expectedLiftPct": 2.86,
+  "extraUsdPer1000Emails": 14.6,
+  "unsubRatePct": 0.23
+ }
+}
