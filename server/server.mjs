@@ -6,6 +6,8 @@ import http from "node:http";
 import fs from "node:fs";
 import crypto from "node:crypto";
 import FG from "../fg-core.js";
+import { callModel, cfgOf, keyConfigured, setLlmClient } from "./llm.mjs";
+export { setLlmClient };
 
 const FILE = process.env.FG_DATA || new URL("./data.json", import.meta.url).pathname;
 const ADMIN = process.env.FG_ADMIN_TOKEN || "", SECRET = process.env.FG_SECRET || crypto.randomBytes(16).toString("hex");
@@ -98,6 +100,21 @@ export function handler(req, res) {
     if (parts[1] === "v1" && parts[2] === "donors" && parts[4] === "signal" && req.method === "POST") { if (!need("consent")) return; const d = find(parts[3]); if (!d) return send(res, 404, {}); const b = await body(req); if (!FG.SIGNALS.some(x => x.type === b.type)) return send(res, 400, { error: "bad signal" }); FG.applySignal(d, b.type, short(b.quote, 200), now, role); audit(role, "signal-" + b.type, d.id); save(); return send(res, 200, { pausedUntil: d.pausedUntil }); }
     if (parts[1] === "v1" && parts[2] === "donors" && parts[4] === "clear-pause" && req.method === "POST") { if (!need("consent")) return; const d = find(parts[3]); if (!d) return send(res, 404, {}); d.pausedUntil = 0; audit(role, "clear-pause", d.id); save(); return send(res, 200, {}); }
     if (p === "/v1/inbox" && req.method === "DELETE") { if (!need("erase")) return; const n = (db.tasks || []).filter(t => SRC.includes(t.source)).length; db.tasks = (db.tasks || []).filter(t => !SRC.includes(t.source)); db.notes = (db.notes || []).filter(x => !x.source); db.calls = []; db.leads = []; audit(role, "inbox-erase", `${n} tasks`); save(); return send(res, 200, { erased: n }); }
+    // ---- optional LLM layer: off by default, admin-only toggle, server-side calls, bucketed donor facts only, redacted text, hard token budget, audited
+    if (p === "/v1/llm" && req.method === "GET") { if (!need("settings")) return; const c = cfgOf(db), u = FG.llmUsage(db.llmUsage, now); return send(res, 200, { enabled: !!c.enabled, ack: !!c.ack, keyConfigured: keyConfigured(), model: FG.LLM.MODEL, price: { inPerMTok: FG.LLM.USD_IN, outPerMTok: FG.LLM.USD_OUT }, caps: { perCallTokens: c.perCallTokens, monthlyTokens: c.monthlyTokens, maxOut: c.maxOut }, usage: u, costUSD: FG.llmCost(u) }); }
+    if (p === "/v1/llm/settings" && req.method === "POST") { if (!need("settings")) return; const b = await body(req), c = db.llm = Object.assign({}, FG.LLM.DEFAULTS, db.llm || {}); const clamp = (x, lo, hi, d) => isFinite(+x) && x !== null && x !== "" ? Math.min(hi, Math.max(lo, Math.round(+x))) : d;
+      if (b.enabled === true && b.acknowledged !== true) return send(res, 400, { error: "turning this on needs the consent notice to be acknowledged" }); if (typeof b.enabled === "boolean") { c.enabled = b.enabled; if (b.enabled) c.ack = true; }
+      c.perCallTokens = clamp(b.perCallTokens, 500, 20000, c.perCallTokens); c.monthlyTokens = clamp(b.monthlyTokens, 10000, 5000000, c.monthlyTokens); c.maxOut = clamp(b.maxOut, 100, 1500, c.maxOut); audit(role, "llm-settings", `enabled=${c.enabled} perCall=${c.perCallTokens} monthly=${c.monthlyTokens}`); save(); return send(res, 200, { ok: true }); }
+    if (p === "/v1/llm/draft" && req.method === "POST") { if (!need("approve")) return; const b = await body(req), d = find(b.donor); if (!d) return send(res, 404, {}); const kind = b.kind === "appeal" ? "appeal" : "thanks", camp = String(b.campaign || "").slice(0, 40), shelter = db.shelter || "the shelter", bk = FG.buckets(d, db.gifts, now);
+      const tpl = FG.mockDraft(kind, bk, shelter, camp); if (!cfgOf(db).enabled) return send(res, 409, { error: "LLM layer is off", fallback: tpl, source: "template" });
+      try { const P = FG.draftPrompt(kind, bk, shelter, camp), r = await callModel(db, now, { system: P.system, user: P.user, schema: FG.DRAFT_SCHEMA }); const o = r.out; audit(role, "llm-draft", `${kind} ${d.id} in=${r.usage.in} out=${r.usage.out}`); save();
+        return send(res, 200, { source: "llm", subject: String(o.subject || "").slice(0, 120), body: String(o.body || "").slice(0, 1200), usage: r.usage }); }
+      catch (e) { audit(role, "llm-draft-fallback", `${kind} ${d.id} ${e.code || "error"}`); save(); return send(res, 200, { source: "template", fallback: tpl, reason: String(e.message || e).slice(0, 160) }); } }
+    if (p === "/v1/llm/summarize" && req.method === "POST") { if (!need("tasks")) return; const b = await body(req), kind = ["email", "meeting", "call"].includes(b.kind) ? b.kind : "email", raw = String(b.text || "").slice(0, 30000);
+      const red = FG.redact(raw, db.donors), rules = FG.mockSummary(red.text, kind, now); if (!cfgOf(db).enabled) return send(res, 409, { error: "LLM layer is off", fallback: rules, source: "rules" });
+      try { const P = FG.summaryPrompt(red.text, kind), r = await callModel(db, now, { system: P.system, user: P.user, schema: FG.SUMMARY_SCHEMA }); audit(role, "llm-summarize", `${kind} redacted=${JSON.stringify(red.counts)} in=${r.usage.in} out=${r.usage.out}`); save();
+        return send(res, 200, { source: "llm", result: FG.cleanSummary(r.out), names: red.map, usage: r.usage, redactions: red.counts }); }
+      catch (e) { audit(role, "llm-summarize-fallback", `${kind} ${e.code || "error"}`); save(); return send(res, 200, { source: "rules", fallback: rules, reason: String(e.message || e).slice(0, 160) }); } }
     if (p === "/v1/audit") { if (!need("audit")) return; return send(res, 200, (db.audit || []).slice(-200).reverse()); }
     if (p === "/v1/stats") { if (!need("view")) return; return send(res, 200, { lift: FG.lift(db.post), donors: db.donors.filter(d => !d.deleted).length, gifts: db.gifts.length }); }
     if (p === "/v1/jobs/nightly" && req.method === "POST") { if (!need("settings")) return;   // refit the donor model, plan due messages into the review queue (never sent from here)

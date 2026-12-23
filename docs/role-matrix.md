@@ -68,5 +68,14 @@ Rule: if a role cannot act on something, it is not shown. No greyed-out buttons,
 ## Server data minimisation
 `GET /v1/donors`: coordinator gets `id` and `name` only; viewer gets money fields but no email; admin and fundraiser get everything. `GET /v1/donors/:id` returns brief and gifts only with `money`, notes only with `notes`, consent log only with `consent`. Outbox, actions, exceptions, prospects and the autopilot view need `approve`; calls need `pii`.
 
+## AI layer (optional, off by default)
+| Item | Admin | Fundraiser | Coordinator | Viewer |
+|---|:-:|:-:|:-:|:-:|
+| Toggle, consent notice, budgets, usage meter (Settings) | yes | hidden | hidden | hidden |
+| Draft a thank-you or appeal for a donor (needs approve) | yes, when on | yes, when on | hidden | hidden |
+| Summarize pasted email or transcript (needs tasks) | yes, when on | yes, when on | yes, when on | hidden |
+
+When the layer is off, no AI control is shown to anyone. The server enforces the same (`/v1/llm` settings need `settings`; draft needs `approve`; summarize needs `tasks`).
+
 ## Demo note
 The role picker in the header is for demonstration. In production sign-in sets the role and the server enforces it.
