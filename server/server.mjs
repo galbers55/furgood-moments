@@ -23,7 +23,10 @@ function validEvent(ev) {   // strict whitelist: this endpoint is public
   if (ev.t === "gift" && !(ev.amount > 0 && ev.amount <= 100)) return false; return true; }
 const body = req => new Promise((res, rej) => { let b = ""; req.on("data", c => { b += c; if (b.length > 20000) { rej(new Error("too large")); req.destroy(); } }); req.on("end", () => { try { res(b ? JSON.parse(b) : {}); } catch (e) { rej(e); } }); });
 const send = (res, code, obj) => { res.writeHead(code, { "content-type": "application/json", "access-control-allow-origin": ORIGIN, "access-control-allow-headers": "authorization,content-type", "access-control-allow-methods": "GET,POST,DELETE,OPTIONS", "cache-control": "no-store" }); res.end(JSON.stringify(obj)); };
-const admin = req => ADMIN && ok(String(req.headers.authorization || ""), "Bearer " + ADMIN);
+// Roles: FG_TOKENS="admin:tok1,fundraiser:tok2,coordinator:tok3,viewer:tok4" (FG_ADMIN_TOKEN still works as the admin token). Permissions come from fg-core.js ROLES.
+const TOKENS = String(process.env.FG_TOKENS || "").split(",").map(x => x.split(":")).filter(x => x.length === 2 && FG.ROLES[x[0]] && x[1]).concat(ADMIN ? [["admin", ADMIN]] : []);
+const roleOf = req => { const h = String(req.headers.authorization || ""); const m = TOKENS.find(([, t]) => ok(h, "Bearer " + t)); return m ? m[0] : null; };
+const audit = (role, action, detail) => { (db.audit = db.audit || []).push({ t: Date.now(), role, action, detail: String(detail).slice(0, 200) }); if (db.audit.length > 5000) db.audit.shift(); };
 const publicDonor = d => ({ id: d.id, name: d.name, email: d.email, consent: d.consent, monthly: d.monthly || null, unsubscribed: !!d.unsubscribed });
 
 export function handler(req, res) {
@@ -48,17 +51,31 @@ export function handler(req, res) {
       if (a.action === "cancel-monthly" && d.monthly) { d.monthly.cancelled = Date.now(); save(); return send(res, 200, { ok: true }); }
       if (a.action === "erase") { d.deleted = true; d.email = ""; d.name = ""; db.gifts.forEach(g => { if (g.donor === id) g.donor = "erased"; }); db.outbox = db.outbox.filter(m => m.donor !== id); save(); return send(res, 200, { ok: true }); }
       return send(res, 400, { error: "unknown action" }); }
-    if (!admin(req)) return send(res, 401, { error: "admin token required" });
-    const now = Date.now();
-    if (p === "/v1/donors" && req.method === "GET") return send(res, 200, db.donors.filter(d => !d.deleted).map(d => { const s = FG.scoreDonor(d, db.gifts, db.model, now); return { ...publicDonor(d), segment: s.seg, pAlive: +s.palive.toFixed(3), ask: s.ask, gifts: s.st.n, total: s.st.total }; }));
-    if (p.startsWith("/v1/donors/") && req.method === "GET") { const d = db.donors.find(x => x.id === p.split("/")[3] && !x.deleted); return d ? send(res, 200, { brief: FG.brief(d, db.gifts, db.model, now), gifts: db.gifts.filter(g => g.donor === d.id) }) : send(res, 404, {}); }
-    if (p === "/v1/actions") return send(res, 200, FG.nextBestActions(db.donors, db.gifts, db.model, now, 25));
-    if (p === "/v1/outbox") return send(res, 200, db.outbox.slice(-200));
-    if (p === "/v1/stats") return send(res, 200, { lift: FG.lift(db.post), donors: db.donors.filter(d => !d.deleted).length, gifts: db.gifts.length });
-    if (p === "/v1/jobs/nightly" && req.method === "POST") {   // refit the donor model, plan due messages (to the review queue, never sent)
+    const role = roleOf(req); if (!role) return send(res, 401, { error: "token required" });
+    const need = perm => FG.can(role, perm) ? true : (send(res, 403, { error: `role ${role} cannot ${perm}` }), false);
+    const now = Date.now(), parts = p.split("/"), find = id => db.donors.find(x => x.id === id && !x.deleted);
+    if (p === "/v1/donors" && req.method === "GET") { if (!need("view")) return; return send(res, 200, db.donors.filter(d => !d.deleted).map(d => { const s = FG.scoreDonor(d, db.gifts, db.model, now); return { ...publicDonor(d), segment: s.seg, pAlive: +s.palive.toFixed(3), ask: s.ask, gifts: s.st.n, total: s.st.total }; })); }
+    if (parts[1] === "v1" && parts[2] === "donors" && parts[3]) { const d = find(parts[3]); if (!d) return send(res, 404, {});
+      if (!parts[4] && req.method === "GET") { if (!need("view")) return; return send(res, 200, { brief: FG.brief(d, db.gifts, db.model, now), gifts: db.gifts.filter(g => g.donor === d.id), notes: (db.notes || []).filter(n => n.donor === d.id), consentLog: d.consentLog || [] }); }
+      if (parts[4] === "notes" && req.method === "POST") { if (!need("edit")) return; const b = await body(req); if (!String(b.text || "").trim()) return send(res, 400, { error: "empty note" }); (db.notes = db.notes || []).push({ id: "n" + (db.notes.length + 1), donor: d.id, t: now, by: role, text: String(b.text).slice(0, 1000) }); audit(role, "note", d.id); save(); return send(res, 201, {}); }
+      if (parts[4] === "consent" && req.method === "POST") { if (!need("consent")) return; const b = await body(req); if (d.unsubscribed) return send(res, 409, { error: "donor unsubscribed; only the donor can opt back in" }); if (!String(b.why || "").trim()) return send(res, 400, { error: "say how consent was given or withdrawn" });
+        d.consent = { email: b.on === true, at: now }; (d.consentLog = d.consentLog || []).push({ t: now, on: b.on === true, by: role, why: String(b.why).slice(0, 200) }); audit(role, "consent", `${d.id} -> ${b.on === true}`); save(); return send(res, 200, {}); }
+      if (parts[4] === "gifts" && req.method === "POST") { if (!need("gift")) return; const b = await body(req); const t = b.t ? +b.t : now; if (!(b.amount > 0 && b.amount <= 100000) || !(t > 0 && t <= now + 86400000)) return send(res, 400, { error: "bad gift" });
+        db.gifts.push({ id: "g" + (db.gifts.length + 1), donor: d.id, pet: String(b.pet || "").slice(0, 30), amount: b.amount, kind: "one-time", method: String(b.method || "cash").slice(0, 20), t, campaign: String(b.campaign || "always-on").slice(0, 30), source: "offline", by: role }); audit(role, "gift", `${d.id} $${b.amount}`); save(); return send(res, 201, {}); }
+      if (req.method === "DELETE") { if (!need("erase")) return; d.deleted = true; d.email = ""; d.name = ""; db.gifts.forEach(g => { if (g.donor === d.id) g.donor = "erased"; }); db.outbox = db.outbox.filter(m => m.donor !== d.id); db.notes = (db.notes || []).filter(n => n.donor !== d.id); db.tasks = (db.tasks || []).filter(t => t.donor !== d.id); audit(role, "erase", d.id); save(); return send(res, 200, {}); } }
+    if (p === "/v1/tasks" && req.method === "GET") { if (!need("view")) return; const as = u.searchParams.get("assignee"); return send(res, 200, (db.tasks || []).filter(t => !as || t.assignee === as)); }
+    if (p === "/v1/tasks" && req.method === "POST") { if (!need("tasks")) return; const b = await body(req); if (!find(b.donor) || !String(b.title || "").trim()) return send(res, 400, { error: "bad task" }); const t = { id: "t" + ((db.tasks = db.tasks || []).length + 1), donor: b.donor, title: String(b.title).slice(0, 140), due: +b.due || now + 3 * 86400000, assignee: ["admin", "fundraiser", "coordinator"].includes(b.assignee) ? b.assignee : role, done: false, by: role }; db.tasks.push(t); audit(role, "task", t.id); save(); return send(res, 201, t); }
+    if (parts[1] === "v1" && parts[2] === "tasks" && parts[4] === "done" && req.method === "POST") { if (!need("tasks")) return; const t = (db.tasks || []).find(x => x.id === parts[3]); if (!t) return send(res, 404, {}); t.done = true; audit(role, "task-done", t.id); save(); return send(res, 200, {}); }
+    if (p === "/v1/actions") { if (!need("view")) return; return send(res, 200, FG.nextBestActions(db.donors, db.gifts, db.model, now, 25)); }
+    if (p === "/v1/outbox") { if (!need("view")) return; return send(res, 200, db.outbox.slice(-200)); }
+    if (parts[1] === "v1" && parts[2] === "outbox" && (parts[4] === "approve" || parts[4] === "reject") && req.method === "POST") { if (!need("approve")) return; const m = db.outbox.find(x => x.id === parts[3]); if (!m || m.status !== "queued") return send(res, 404, { error: "not in queue" });
+      const d = find(m.donor); if (parts[4] === "approve" && (!d || !d.consent || !d.consent.email || d.unsubscribed)) return send(res, 409, { error: "donor no longer has email consent" }); m.status = parts[4] === "approve" ? "approved" : "rejected"; if (m.status === "rejected") m.t = 0; audit(role, m.status, m.id); save(); return send(res, 200, { status: m.status }); }
+    if (p === "/v1/audit") { if (!need("audit")) return; return send(res, 200, (db.audit || []).slice(-200).reverse()); }
+    if (p === "/v1/stats") { if (!need("view")) return; return send(res, 200, { lift: FG.lift(db.post), donors: db.donors.filter(d => !d.deleted).length, gifts: db.gifts.length }); }
+    if (p === "/v1/jobs/nightly" && req.method === "POST") { if (!need("settings")) return;   // refit the donor model, plan due messages into the review queue (never sent from here)
       const live = db.donors.filter(d => !d.deleted), rows = live.map(d => FG.donorStats(d, db.gifts, now)).filter(s => s.n && !s.monthly).map(s => ({ x: s.x, tx: s.tx, T: s.T })); let refit = false;
       if (rows.length >= 200) { const m = FG.bgnbdFit(rows); if (isFinite(m.ll)) { db.model = { r: m.r, alpha: m.alpha, a: m.a, b: m.b, n: m.n, at: now }; refit = true; } }
-      const plan = FG.planMessages(db, db.model, now); plan.send.forEach(m => { m.status = "queued"; db.outbox.push(m); }); save(); return send(res, 200, { refit, queued: plan.send.length, skipped: plan.skipped.length }); }
+      const plan = FG.planMessages(db, db.model, now); plan.send.forEach(m => { m.id = "m" + (db.outbox.length + 1); m.status = "queued"; db.outbox.push(m); }); audit(role, "nightly", `${plan.send.length} queued`); save(); return send(res, 200, { refit, queued: plan.send.length, skipped: plan.skipped.length }); }
     return send(res, 404, { error: "not found" });
   })().catch(e => send(res, 400, { error: String(e.message || e) }));
 }

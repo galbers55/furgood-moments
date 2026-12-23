@@ -248,6 +248,11 @@
     const amt = (persona === "gratitude" ? [3, 5, 10] : [2, 5, 10]); const mean = { low: 2.4, mid: 4.6, high: 6.4 }[arms.ladder] * (persona === "quick" ? 0.8 : 1) * (arms.ladder === "high" && persona === "impact" ? 0.7 : 1);
     return { pConv, mean }; }
 
-  return { MOTIVES, PERSONAS, EXPERIMENTS, LADDERS, CONTROL, JOURNEYS, CAP, rngFrom, gamma, beta, median, quantile, context, personaOf, newPost, chooseArms, ingest, mergePost, lift, bestArms, copyFor,
+  // Staff roles: what each can do. Enforced by the staff app UI and, with real tokens, by the server.
+  const ROLES = { admin: ["view", "edit", "gift", "consent", "export", "import", "approve", "tasks", "campaigns", "settings", "erase", "audit"],
+                  fundraiser: ["view", "edit", "gift", "consent", "export", "approve", "tasks", "campaigns"],
+                  coordinator: ["view", "edit", "tasks"], viewer: ["view"] };
+  const can = (role, perm) => !!(ROLES[role] && ROLES[role].includes(perm));
+  return { ROLES, can, MOTIVES, PERSONAS, EXPERIMENTS, LADDERS, CONTROL, JOURNEYS, CAP, rngFrom, gamma, beta, median, quantile, context, personaOf, newPost, chooseArms, ingest, mergePost, lift, bestArms, copyFor,
            bgnbdFit, bgnbdLL, bgnbdPredict, simBGNBD, donorStats, askAmount, scoreDonor, nextBestActions, brief, planMessages, seedCRM, trueResponse, render, DAY };
 });

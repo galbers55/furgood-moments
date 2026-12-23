@@ -1,6 +1,6 @@
 // End-to-end check of the server API on a temp file. Run: node server/test.mjs
 import assert from "node:assert/strict"; import http from "node:http"; import fs from "node:fs"; import os from "node:os";
-process.env.FG_DATA = os.tmpdir() + "/fg-test-" + process.pid + ".json"; process.env.FG_ADMIN_TOKEN = "t0ken"; process.env.FG_SECRET = "s3cret";
+process.env.FG_DATA = os.tmpdir() + "/fg-test-" + process.pid + ".json"; process.env.FG_ADMIN_TOKEN = "t0ken"; process.env.FG_SECRET = "s3cret"; process.env.FG_TOKENS = "fundraiser:fr0,viewer:vw0,coordinator:co0";
 const { handler } = await import("./server.mjs"); const FG = (await import("../fg-core.js")).default;
 const srv = http.createServer(handler).listen(0); const base = "http://127.0.0.1:" + srv.address().port;
 const call = async (m, p, b, h) => { const r = await fetch(base + p, { method: m, body: b ? JSON.stringify(b) : undefined, headers: h }); return { s: r.status, j: await r.json().catch(() => null) }; };
@@ -17,6 +17,23 @@ r = await call("GET", "/v1/outbox", null, A); assert.match(r.j[0].subject, /Than
 r = await call("GET", manage); assert.equal(r.j.gifts.length, 1); assert.equal((await call("GET", `/v1/me?d=${id}&sig=bad`)).s, 403);
 assert.equal((await call("POST", manage, { action: "cancel-monthly" })).s, 200); assert.ok((await call("GET", manage)).j.donor.monthly.cancelled);
 assert.equal((await call("GET", `/v1/unsubscribe?d=${id}&sig=bad`)).s, 403);
+// staff roles
+const FR = { authorization: "Bearer fr0" }, VW = { authorization: "Bearer vw0" }, CO = { authorization: "Bearer co0" };
+assert.equal((await call("GET", "/v1/donors", null, VW)).s, 200);
+assert.equal((await call("POST", `/v1/donors/${id}/notes`, { text: "x" }, VW)).s, 403, "viewer cannot add notes");
+assert.equal((await call("POST", `/v1/donors/${id}/notes`, { text: "Prefers phone calls" }, FR)).s, 201);
+assert.equal((await call("POST", `/v1/donors/${id}/consent`, { on: true }, FR)).s, 400, "consent change needs a reason");
+assert.equal((await call("POST", `/v1/donors/${id}/consent`, { on: false, why: "asked at event" }, FR)).s, 200);
+assert.equal((await call("POST", `/v1/donors/${id}/gifts`, { amount: 25, method: "check" }, FR)).s, 201);
+assert.equal((await call("POST", `/v1/donors/${id}/gifts`, { amount: -5 }, FR)).s, 400);
+assert.equal((await call("POST", `/v1/donors/${id}/gifts`, { amount: 5 }, CO)).s, 403, "coordinator cannot record gifts");
+r = await call("POST", "/v1/tasks", { donor: id, title: "Call about monthly gift", assignee: "coordinator" }, CO); assert.equal(r.s, 201);
+assert.equal((await call("POST", `/v1/tasks/${r.j.id}/done`, {}, CO)).s, 200); assert.equal((await call("GET", "/v1/tasks?assignee=coordinator", null, VW)).j[0].done, true);
+assert.equal((await call("DELETE", `/v1/donors/${id}`, null, FR)).s, 403, "only admin erases");
+assert.equal((await call("GET", "/v1/audit", null, FR)).s, 403); r = await call("GET", "/v1/audit", null, A); assert.ok(r.j.some(a => a.action === "consent" && a.role === "fundraiser"));
+// approval path: re-consent is needed before a queued message can be approved
+r = await call("GET", "/v1/outbox", null, A); const q = r.j.find(m => m.status === "queued"); assert.equal((await call("POST", `/v1/outbox/${q.id}/approve`, {}, FR)).s, 409, "no consent -> cannot approve");
+assert.equal((await call("POST", `/v1/outbox/${q.id}/reject`, {}, FR)).j.status, "rejected");
 r = await call("POST", manage, { action: "erase" }); assert.equal(r.s, 200); assert.equal((await call("GET", "/v1/donors", null, A)).j.length, 0);
 assert.ok(!fs.readFileSync(process.env.FG_DATA, "utf8").includes("a@example.org"), "email erased from store");
 console.log("server tests passed"); srv.close(); fs.unlinkSync(process.env.FG_DATA);
