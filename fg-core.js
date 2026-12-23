@@ -219,12 +219,40 @@
           if (wk >= CAP.perWeek && step.id !== "thanks") { skipped.push({ donor: d.id, journey: jid, step: step.id, why: "weekly frequency cap" }); return; }
           const h = localHour(now, d.tzMin); if ((h >= CAP.quietStart || h < CAP.quietEnd) && step.id !== "thanks") { skipped.push({ donor: d.id, journey: jid, step: step.id, why: "quiet hours" }); return; }
           const vars = { name: d.name || "friend", pet: s.st.gifts.length ? s.st.gifts[s.st.gifts.length - 1].pet : "your pet", amount: s.st.gifts.length ? s.st.gifts[s.st.gifts.length - 1].amount : 5, ask: s.ask, shelter: state.shelter || "the shelter", update: state.update || "settling in and eating well" };
-          const sub = step.subject, subIdx = state.subjectPick ? state.subjectPick(jid + step.id, sub.length) : Math.floor(rng() * sub.length);
-          send.push({ donor: d.id, to: d.email, journey: jid, step: step.id, start: startT, subjectIdx: subIdx, subject: render(sub[subIdx], vars), body: render(step.body, vars) + "\n\nUnsubscribe: {unsubscribe_link}", t: now }); }); };
+          const TT = state.templates && state.templates[jid + "/" + step.id], sub = TT ? [TT.subject] : step.subject, subIdx = state.subjectPick ? state.subjectPick(jid + step.id, sub.length) : Math.floor(rng() * sub.length);
+          send.push({ vars, tpl: jid + "/" + step.id, donor: d.id, to: d.email, journey: jid, step: step.id, start: startT, subjectIdx: subIdx, subject: render(sub[subIdx], vars), body: render(TT ? TT.body : step.body, vars) + "\n\nUnsubscribe: {unsubscribe_link}", t: now }); }); };
       if (s.st.first && s.st.n) consider("welcome", s.st.first);
       if (d.monthly && !d.monthly.cancelled) consider("monthly", d.monthly.since);
       if (s.seg === "at-risk" && s.st.total >= 5 && !(mine.some(m => m.journey === "winback" && now - m.t < 120 * DAY))) consider("winback", now);
     }); return { send, skipped }; }
+
+
+  /* ---------- 7. Teams (peer-to-peer crowdfunding) ---------- */
+  // Data shape: { teams:[{id,name,story,goal,pet,created,captain(code),ends}], members:[{code,team,name,goal,joined,recruitedBy,email?,consent?}], gifts:[{id,team,member|null,amount,name|null,msg,t}] }
+  const TEAM_FIRST = ["Ava", "Ben", "Chloe", "Dan", "Eli", "Fay", "Gus", "Hana", "Ivy", "Jon", "Kai", "Lena", "Max", "Nora", "Omar", "Pia", "Quinn", "Rae", "Sam", "Tess"];
+  function seedTeams(now, seed) {
+    const rng = rngFrom(seed || 21), D = DAY, defs = [
+      { id: "t1", name: "Mochi's Winter Warmers", pet: "Mochi", goal: 600, days: 26, size: 5, story: "We are five neighbors who fell for Mochi at the Saturday adoption fair. Her vet bills are not small, so we are keeping her warm and fed until her family finds her." },
+      { id: "t2", name: "Westfield Paws Club", pet: "Bobo", goal: 1000, days: 20, size: 7, story: "A high school service club raising money for senior dogs like Bobo, who has waited the longest. Every member picked a favorite and set a goal." },
+      { id: "t3", name: "Run for Rusty 5k", pet: "Rusty", goal: 800, days: 14, size: 4, story: "Rusty was adopted a year ago and the family wants to give back. Friends are collecting pledges for the rescue's next dog." } ];
+    const teams = [], members = [], gifts = [], msgs = ["For Mochi!", "Go team!", "Happy to help", "In memory of Biscuit", "Keep going!", "", "", ""]; let gi = 1;
+    defs.forEach((df, ti) => { const start = now - df.days * D; teams.push({ id: df.id, name: df.name, story: df.story, goal: df.goal, pet: df.pet, created: start, ends: start + 45 * D, captain: null });
+      const mem = []; for (let i = 0; i < df.size; i++) { const code = df.id + "m" + (i + 1), nm = TEAM_FIRST[(ti * 7 + i * 3) % TEAM_FIRST.length] + " " + String.fromCharCode(65 + (i * 5 + ti) % 26) + ".";
+        const m = { code, team: df.id, name: nm, goal: [100, 150, 200, 75, 120, 90, 60][i % 7], joined: start + i * (df.days / df.size) * D * 0.8, recruitedBy: i === 0 ? null : mem[Math.floor(rng() * i)].code, email: `${code}@example.org`, consent: { email: rng() < 0.7 } }; mem.push(m); members.push(m); }
+      teams[ti].captain = mem[0].code;
+      const n = Math.round(df.goal / 22 * (0.55 + 0.25 * rng())); for (let i = 0; i < n; i++) { const t = start + (0.05 + 0.95 * Math.pow(rng(), 0.8)) * df.days * D, direct = rng() < 0.2, pick = Math.min(mem.length - 1, Math.floor(Math.pow(rng(), 1.6) * mem.length));
+        if (t > now) continue; gifts.push({ id: "tg" + gi++, team: df.id, member: direct ? null : mem[pick].code, amount: [5, 10, 10, 15, 20, 25, 50][Math.floor(rng() * 7)], name: rng() < 0.4 ? TEAM_FIRST[Math.floor(rng() * TEAM_FIRST.length)] + " " + String.fromCharCode(65 + Math.floor(rng() * 26)) + "." : null, msg: msgs[Math.floor(rng() * msgs.length)], t, simulated: true }); } });
+    gifts.sort((a, b) => a.t - b.t); return { teams, members, gifts, seeded: true };
+  }
+  function teamStats(T, id, now) {
+    now = now || Date.now(); const team = T.teams.find(t => t.id === id); if (!team) return null; const mem = T.members.filter(m => m.team === id), g = T.gifts.filter(x => x.team === id), raised = g.reduce((s, x) => s + x.amount, 0);
+    const board = mem.map(m => { const mg = g.filter(x => x.member === m.code); return { code: m.code, name: m.name, goal: m.goal, raised: mg.reduce((s, x) => s + x.amount, 0), gifts: mg.length, recruited: mem.filter(y => y.recruitedBy === m.code).length }; }).sort((a, b) => b.raised - a.raised);
+    const depth = code => { let d = 0, cur = mem.find(m => m.code === code); while (cur && cur.recruitedBy) { d++; cur = mem.find(m => m.code === cur.recruitedBy); if (d > 20) break; } return d; };
+    const viaMembers = g.filter(x => x.member).reduce((s, x) => s + x.amount, 0), recruited = mem.filter(m => m.recruitedBy).length;
+    return { team, raised, goal: team.goal, pct: team.goal ? Math.min(100, Math.round(100 * raised / team.goal)) : 0, gifts: g.length, members: mem.length, board, recent: g.slice(-8).reverse(),
+             ripple: { recruited, maxDepth: Math.max(0, ...mem.map(m => depth(m.code))), viaMembers, viaShare: raised ? viaMembers / raised : 0, direct: raised - viaMembers }, daysLeft: Math.max(0, Math.ceil((team.ends - now) / DAY)) };
+  }
+  const teamLink = (base, teamId, code) => base + "team.html?team=" + encodeURIComponent(teamId) + (code ? "&m=" + encodeURIComponent(code) : "");
 
   /* ---------- 6. Synthetic demo data (clearly synthetic: example.org emails) ---------- */
   const FIRST = ["Ava", "Ben", "Chloe", "Dan", "Eli", "Fay", "Gus", "Hana", "Ivy", "Jon", "Kai", "Lena", "Max", "Nora", "Omar", "Pia", "Quinn", "Rae", "Sam", "Tess", "Uma", "Vic", "Wren", "Xia", "Yan", "Zoe"];
@@ -253,6 +281,6 @@
                   fundraiser: ["view", "edit", "gift", "consent", "export", "approve", "tasks", "campaigns"],
                   coordinator: ["view", "edit", "tasks"], viewer: ["view"] };
   const can = (role, perm) => !!(ROLES[role] && ROLES[role].includes(perm));
-  return { ROLES, can, MOTIVES, PERSONAS, EXPERIMENTS, LADDERS, CONTROL, JOURNEYS, CAP, rngFrom, gamma, beta, median, quantile, context, personaOf, newPost, chooseArms, ingest, mergePost, lift, bestArms, copyFor,
+  return { seedTeams, teamStats, teamLink, ROLES, can, MOTIVES, PERSONAS, EXPERIMENTS, LADDERS, CONTROL, JOURNEYS, CAP, rngFrom, gamma, beta, median, quantile, context, personaOf, newPost, chooseArms, ingest, mergePost, lift, bestArms, copyFor,
            bgnbdFit, bgnbdLL, bgnbdPredict, simBGNBD, donorStats, askAmount, scoreDonor, nextBestActions, brief, planMessages, seedCRM, trueResponse, render, DAY };
 });

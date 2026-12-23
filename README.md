@@ -25,6 +25,7 @@ An embeddable widget that turns everyday pet-lover moments into small gifts and 
 - **Learning A/B:** message, amount buttons and button wording are tested together with Thompson sampling per visitor type and a 10% control. Anonymous counts only. See `fg-core.js`.
 - **Donor CRM demo:** https://galbers55.github.io/furgood-moments/crm.html (synthetic donors). Segments, BG/NBD donor scores, suggested ask, next best actions, consent-gated journeys, learning results, donor self-service.
 - **Staff CRM:** `staff.html` (synthetic donors, data stays in the browser). Roles, donor records with a consent log, offline gift entry, tasks, message review queue, campaigns, CSV import/export, audit log. Notes in `docs/staff-crm.md`.
+- **Teams (peer-to-peer):** `team.html`. Start or join a team for a pet, personal share links, leaderboard, gift feed, ripple stats. Teams, members and gifts show up in the staff CRM as campaigns and fundraiser records. Notes in `docs/teams.md`.
 - **Backend:** `server/server.mjs`, Node with no dependencies. `node server/test.mjs` runs the API tests; `node sim/validate.mjs` validates the donor model and the A/B engine on synthetic data. Set `window.FG_COUNTER_URL` to point the widget at a deployed server.
 - **Rescuer growth kit:** post wordings, tracked links, a post tester that learns, a four-week rhythm (in `rescuer.html`).
 - Research and design notes with sources: `docs/donor-system-research.md`.

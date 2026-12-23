@@ -17,6 +17,13 @@ r = await call("GET", "/v1/outbox", null, A); assert.match(r.j[0].subject, /Than
 r = await call("GET", manage); assert.equal(r.j.gifts.length, 1); assert.equal((await call("GET", `/v1/me?d=${id}&sig=bad`)).s, 403);
 assert.equal((await call("POST", manage, { action: "cancel-monthly" })).s, 200); assert.ok((await call("GET", manage)).j.donor.monthly.cancelled);
 assert.equal((await call("GET", `/v1/unsubscribe?d=${id}&sig=bad`)).s, 403);
+// teams (public endpoints)
+r = await call("POST", "/v1/teams", { name: "Maple Pals", captain: "Zed", story: "Raising money for Kiki's second vaccines.", goal: 300, pet: "Kiki" }); assert.equal(r.s, 201); const tid = r.j.team, cap = r.j.member;
+assert.equal((await call("POST", "/v1/teams", { name: "x" })).s, 400);
+assert.equal((await call("POST", `/v1/teams/${tid}/join`, { name: "Pat", goal: 100, via: cap })).s, 201);
+assert.equal((await call("POST", `/v1/teams/${tid}/gifts`, { amount: 10, via: cap, showName: false, name: "Secret" })).s, 201);
+assert.equal((await call("POST", `/v1/teams/${tid}/gifts`, { amount: 5000 })).s, 400);
+r = await call("GET", `/v1/teams/${tid}`); assert.equal(r.j.raised, 10); assert.equal(r.j.ripple.recruited, 1); assert.equal(r.j.recent[0].name, null, "name hidden unless the giver opted in");
 // staff roles
 const FR = { authorization: "Bearer fr0" }, VW = { authorization: "Bearer vw0" }, CO = { authorization: "Bearer co0" };
 assert.equal((await call("GET", "/v1/donors", null, VW)).s, 200);

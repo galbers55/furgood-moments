@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fur Good Teams – give together (demo)</title>
+<meta name="description" content="Start or join a fundraising team for a shelter pet. Each member gets a share link; gifts through it credit the member and the team. Demo with simulated payments.">
+<style>
+ :root{--ink:#1d2433;--muted:#5b6475;--line:#e8eaee;--bg:#faf7f3;--accent:#e8590c;--accent-d:#c94a07;--soft:#fff1e6;--ok:#2b8a3e}
+ *{box-sizing:border-box} body{margin:0;font:16px/1.5 ui-rounded,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+ header{background:#fff;border-bottom:1px solid var(--line);padding:12px 20px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline} header b{font-size:17px} header span,header a{font-size:13px;color:var(--muted)} header a{color:var(--accent-d)} header .sp{margin-left:auto}
+ main{max-width:980px;margin:18px auto 56px;padding:0 16px} .card{background:#fff;border-radius:16px;box-shadow:0 1px 2px rgba(16,24,40,.08);padding:18px 20px;margin-bottom:16px} h1{margin:0 0 4px;font-size:28px;letter-spacing:-.01em} h2{margin:0 0 8px;font-size:18px} .small{font-size:13px;color:var(--muted)}
+ .bar{height:16px;border-radius:999px;background:#ece6dd;overflow:hidden;margin:10px 0 4px} .bar i{display:block;height:100%;background:var(--ok);border-radius:999px;transition:width .6s}
+ .two{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start} @media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+ .btn{border:1.5px solid var(--accent);background:#fff;color:var(--accent-d);border-radius:12px;min-height:46px;padding:0 16px;font:inherit;font-weight:700;cursor:pointer} .btn.primary{background:var(--accent);color:#fff} .btn.sm{min-height:36px;font-size:14px}
+ :focus-visible{outline:3px solid #74c0fc;outline-offset:2px}
+ input,select,textarea{font:inherit;border:1px solid #d0d5dd;border-radius:10px;padding:9px 12px;min-height:44px;width:100%} textarea{min-height:90px} label{display:block;font-size:13px;color:var(--muted);margin:10px 0 3px} label.chk{display:flex;gap:8px;align-items:flex-start;color:var(--muted)} label.chk input{width:auto;min-height:0;margin-top:4px}
+ .amts{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0} .amts button{flex:1;min-width:64px;border:1.5px solid var(--line);background:#fff;border-radius:12px;min-height:48px;font:inherit;font-weight:700;cursor:pointer} .amts button[aria-pressed=true]{border-color:var(--accent);background:var(--soft);color:var(--accent-d)}
+ table{width:100%;border-collapse:collapse;font-size:14px} th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)} th{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+ .feed{list-style:none;margin:0;padding:0} .feed li{padding:8px 0;border-bottom:1px solid var(--line);font-size:14px} .feed time{color:var(--muted);font-size:12px;display:block}
+ .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px} .tcard{background:#fff;border-radius:16px;box-shadow:0 1px 2px rgba(16,24,40,.08);padding:16px;display:block;color:inherit;text-decoration:none} .tcard:hover{box-shadow:0 4px 14px rgba(16,24,40,.12)}
+ .note{border-left:4px solid #74c0fc;background:#f1f9ff;padding:8px 12px;border-radius:0 10px 10px 0;font-size:13px;margin:10px 0} .ok{color:var(--ok);font-weight:700}
+ dialog{border:0;border-radius:16px;padding:22px;max-width:380px;width:92vw;box-shadow:0 24px 64px rgba(16,24,40,.3)} dialog::backdrop{background:rgba(16,24,40,.45)} dialog menu{display:flex;gap:8px;justify-content:flex-end;padding:0;margin:16px 0 0}
+ .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s} .toast.show{opacity:1} [hidden]{display:none!important} .hp{position:absolute;left:-9999px}
+</style></head><body>
+<header><b>🐾 Fur Good Teams</b><span>Demo: synthetic teams, simulated payments. Not PetFinder.my.</span><a class="sp" href="index.html">Pet page</a><a href="staff.html">Staff CRM</a></header>
+<main id="main"></main>
+<dialog id="co"><b>Simulated checkout</b><p id="coText"></p>
+ <label for="coEmail">Email for your receipt (optional)</label><input id="coEmail" type="email" autocomplete="email" placeholder="you@example.org">
+ <label class="chk"><input type="checkbox" id="coNews"> Also send me updates about this team. Unsubscribe any time.</label>
+ <p class="small">No real payment is taken. Your email is used only for the receipt unless you tick the box. In this demo nothing is sent anywhere.</p>
+ <menu><button class="btn" id="coCancel">Cancel</button><button class="btn primary" id="coOk">Confirm</button></menu></dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="fg-core.js"></script>
+<script>
+(() => {
+ const KEY = "fg_teams", Q = new URLSearchParams(location.search), NOW = Date.now(), usd = n => "$" + Math.round(n).toLocaleString(), uid = p => p + Math.random().toString(36).slice(2, 8);
+ const $ = (t, a, ...k) => { const e = document.createElement(t); Object.entries(a || {}).forEach(([x, v]) => x === "class" ? e.className = v : x.startsWith("on") ? e.addEventListener(x.slice(2), v) : (v === false || v == null) ? 0 : e.setAttribute(x, v === true ? "" : v)); k.flat().forEach(c => c != null && e.append(c instanceof Node ? c : document.createTextNode(c))); return e; };
+ let T; try { T = JSON.parse(localStorage.getItem(KEY)); } catch (e) {} if (!T || !T.teams) { T = FG.seedTeams(NOW, 21); }
+ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(T)); } catch (e) { toast("Could not save (storage full or blocked)."); } };
+ let tt; function toast(m) { const e = document.getElementById("toast"); e.textContent = m; e.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => e.classList.remove("show"), 3200); }
+ const clean = (v, n) => String(v || "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, n), emailOk = e => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e);
+ const ago = t => { const m = Math.max(1, Math.round((NOW - t) / 60000)); return m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " d ago"; };
+ const base = location.href.split("?")[0].replace(/[^/]*$/, "");
+ const main = document.getElementById("main"), tid = Q.get("team"), mcode = Q.get("m");
+ let gifts = [], guard = { t: [], total: 0 };
+ function checkout(text) { return new Promise(res => { const d = document.getElementById("co"); document.getElementById("coText").textContent = text; document.getElementById("coNews").checked = false; const done = v => { d.close(); res(v); }; document.getElementById("coOk").onclick = () => done(true); document.getElementById("coCancel").onclick = () => done(false); d.showModal(); }); }
+ function saveDonor(team, mem, amount) { const email = document.getElementById("coEmail").value.trim(); if (!emailOk(email)) return; let crm; try { crm = JSON.parse(localStorage.getItem("fg_crm")) || { donors: [], gifts: [] }; } catch (e) { crm = { donors: [], gifts: [] }; }
+  let d = crm.donors.find(x => x.email === email); if (!d) { d = { id: "u" + (crm.donors.length + 1) + "t", name: "Team supporter", email, consent: { email: false }, created: Date.now(), tzMin: -new Date().getTimezoneOffset(), source: "friend", tags: ["team-donor"] }; crm.donors.push(d); }
+  if (document.getElementById("coNews").checked && !d.consent.email) d.consent = { email: true, at: Date.now() };
+  crm.gifts.push({ id: "ug" + (crm.gifts.length + 1) + "t", donor: d.id, pet: team.pet, amount, kind: "one-time", t: Date.now(), campaign: "team-" + team.id, team: team.id, member: mem ? mem.code : null, source: "friend" }); localStorage.setItem("fg_crm", JSON.stringify(crm)); }
+
+ function directory() {
+  main.append($("div", { class: "card" }, $("h1", {}, "Give together"), $("p", {}, "Pick a team, or start your own for a pet you care about. Every member gets a personal link, and every gift through it counts for them and for the team.")));
+  const g = $("div", { class: "grid" }); T.teams.forEach(t => { const s = FG.teamStats(T, t.id, NOW); g.append($("a", { class: "tcard", href: "team.html?team=" + t.id }, $("b", {}, t.name), $("div", { class: "small" }, `For ${t.pet} · ${s.members} member${s.members === 1 ? "" : "s"} · ${s.daysLeft} days left`), $("div", { class: "bar" }, $("i", { style: `width:${s.pct}%` })), $("div", { class: "small" }, `${usd(s.raised)} of ${usd(t.goal)} (${s.pct}%)`))); }); main.append(g);
+  const nm = $("input", { id: "tn", maxlength: "60", placeholder: "e.g. Maple Street Pet Pals" }), me = $("input", { id: "tme", maxlength: "40", placeholder: "Your first name" }), st = $("textarea", { id: "tst", maxlength: "400", placeholder: "Why this pet, why now? A real, specific story works best (400 characters)." }), goal = $("input", { id: "tg", type: "number", min: "25", max: "5000", value: "300" }), pet = $("select", { id: "tp" }, ["Mochi", "Bobo", "Kiki", "Pip", "Rusty"].map(x => $("option", {}, x))), em = $("input", { id: "te", type: "email", placeholder: "Optional" }), nw = $("input", { type: "checkbox", id: "tc" });
+  main.append($("div", { class: "card", style: "margin-top:16px" }, $("h2", {}, "Start a team"), $("label", { for: "tn" }, "Team name"), nm, $("label", { for: "tme" }, "Your name"), me, $("label", { for: "tp" }, "Pet you are raising for"), pet, $("label", { for: "tst" }, "Your story"), st, $("label", { for: "tg" }, "Team goal ($)"), goal, $("label", { for: "te" }, "Your email (optional, so we can send you your team link)"), em,
+   $("label", { class: "chk" }, nw, "Send me tips for growing my team. Unsubscribe any time. (Unticked means no marketing email.)"), $("div", { style: "margin-top:12px" }, $("button", { class: "btn primary", onclick: () => {
+    const name = clean(nm.value, 60), me2 = clean(me.value, 40), story = clean(st.value, 400), gl = Math.round(+goal.value); if (!name || !me2 || story.length < 20 || !(gl >= 25 && gl <= 5000)) return toast("Add a team name, your name, a short story (20+ characters) and a goal of $25 to $5,000.");
+    const e = em.value.trim(), id = "t" + uid("").slice(0, 5), code = id + "m1"; T.teams.push({ id, name, story, goal: gl, pet: pet.value, created: Date.now(), ends: Date.now() + 45 * FG.DAY, captain: code });
+    T.members.push({ code, team: id, name: me2, goal: Math.max(25, Math.round(gl / 4)), joined: Date.now(), recruitedBy: null, email: emailOk(e) ? e : undefined, consent: { email: !!(emailOk(e) && nw.checked) } }); save(); location.href = FG.teamLink("", id, code); } }, "Create team")),
+   $("div", { class: "small", style: "margin-top:6px" }, "If you are under 18, ask a parent or guardian first. Everything here stays in this browser in the demo. Nothing is public and nothing is sent.")));
+ }
+
+ function teamPage() {
+  const s = FG.teamStats(T, tid, NOW); if (!s) { main.append($("div", { class: "card" }, "Team not found. ", $("a", { href: "team.html" }, "See all teams"))); return; }
+  const t = s.team, mem = T.members.find(m => m.code === mcode && m.team === tid), isNew = Q.get("new") === "1", refMem = mem;
+  main.append($("div", { class: "card" }, $("h1", {}, t.name), $("div", { class: "small" }, `Raising for ${t.pet} · ${s.members} members · ${s.daysLeft} days left`), $("p", {}, t.story), $("div", { class: "bar", role: "progressbar", "aria-valuenow": s.pct, "aria-valuemin": 0, "aria-valuemax": 100, "aria-label": "Team progress" }, $("i", { style: `width:${s.pct}%` })), $("div", {}, $("b", {}, usd(s.raised)), ` of ${usd(t.goal)} · ${s.gifts} gift${s.gifts === 1 ? "" : "s"}`),
+   refMem ? $("div", { class: "note" }, `Gifts on this page count for ${refMem.name} and for the team.`) : null));
+  const give = $("div", { class: "card" }), pick = { a: 10 }; const nm = $("input", { id: "gname", maxlength: "40", placeholder: "First name (optional)" }), ms = $("input", { id: "gmsg", maxlength: "80", placeholder: "A short message (optional)" }), pub = $("input", { type: "checkbox", id: "gpub" }), hp = $("input", { class: "hp", tabindex: "-1", autocomplete: "off", "aria-hidden": "true" });
+  const amts = $("div", { class: "amts" }, [5, 10, 25, 50].map(a => $("button", { "aria-pressed": String(a === 10), onclick: e => { pick.a = a; amts.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b === e.target))); go.textContent = `Give $${a} to the team`; } }, "$" + a))); const go = $("button", { class: "btn primary", style: "width:100%", onclick: async () => {
+    const now = Date.now(); guard.t = guard.t.filter(x => now - x < 60000); if (hp.value || guard.t.length >= 4 || guard.total + pick.a > 100) return toast("Please slow down a little, or you've reached this demo's $100 visit limit.");
+    if (!await checkout(`$${pick.a} to ${t.name}${refMem ? ", through " + refMem.name : ""}`)) return; guard.t.push(now); guard.total += pick.a;
+    const showName = pub.checked ? clean(nm.value, 40) : ""; const g = { id: uid("tg"), team: tid, member: refMem ? refMem.code : null, amount: pick.a, name: showName || null, msg: pub.checked ? clean(ms.value, 80) : "", t: now, simulated: true }; T.gifts.push(g); save(); saveDonor(t, refMem, pick.a); render(); thanks(g); } }, "Give $10 to the team");
+  give.append($("h2", {}, "Give to this team"), amts, $("label", { class: "chk" }, pub, "Show my first name and message on the team page. (Unticked means you appear as \"Someone\".)"), $("label", { for: "gname" }, "First name"), nm, $("label", { for: "gmsg" }, "Message"), ms, hp, $("div", { style: "margin-top:12px" }, go), $("div", { class: "small", style: "margin-top:6px" }, "Payments are simulated. Gift sizes of $1 to $100 in this demo."));
+  const side = $("div"), left = $("div"), box = $("div", { class: "two" }, left, side); main.append(box); side.append(give);
+  // join + share
+  const jn = $("input", { id: "jn", maxlength: "40", placeholder: "Your first name" }), je = $("input", { id: "je", type: "email", placeholder: "Optional" }), jc = $("input", { type: "checkbox", id: "jcc" }), jg = $("input", { id: "jg", type: "number", min: "25", max: "2000", value: "100" });
+  const joinBox = $("div", { class: "card" }, $("h2", {}, "Join this team"), $("div", { class: "small" }, "You get your own link. Gifts through it count for you and the team."), $("label", { for: "jn" }, "Your name"), jn, $("label", { for: "jg" }, "Your goal ($)"), jg, $("label", { for: "je" }, "Email (optional)"), je, $("label", { class: "chk" }, jc, "Send me tips and updates for my page. Unsubscribe any time. (Unticked means none.)"),
+   $("div", { style: "margin-top:12px" }, $("button", { class: "btn primary", onclick: () => { const name = clean(jn.value, 40), gl = Math.round(+jg.value); if (!name || !(gl >= 25 && gl <= 2000)) return toast("Add your name and a goal of $25 to $2,000."); const e = je.value.trim(); const code = tid + "m" + uid("").slice(0, 4);
+     T.members.push({ code, team: tid, name, goal: gl, joined: Date.now(), recruitedBy: refMem ? refMem.code : (t.captain || null), email: emailOk(e) ? e : undefined, consent: { email: !!(emailOk(e) && jc.checked) } }); save(); location.href = FG.teamLink("", tid, code) + "&new=1"; } }, "Join and get my link")));
+  side.append(joinBox);
+  if (mem) { const link = FG.teamLink(base, tid, mem.code), ms2 = s.board.find(b => b.code === mem.code); left.append($("div", { class: "card" }, $("h2", {}, isNew ? `Welcome, ${mem.name}! Here is your link` : `${mem.name}'s page`), $("div", { class: "small" }, `${usd(ms2 ? ms2.raised : 0)} of your ${usd(mem.goal)} goal · ${ms2 ? ms2.recruited : 0} people joined through your link`), $("pre", { style: "white-space:pre-wrap;word-break:break-all;background:var(--bg);padding:8px;border-radius:8px;font-size:13px" }, link),
+   $("div", { style: "display:flex;gap:8px;flex-wrap:wrap" }, $("button", { class: "btn sm", onclick: async () => { try { await navigator.clipboard.writeText(link); toast("Link copied."); } catch (e) { toast("Select and copy the link above."); } } }, "Copy my link"), navigator.share ? $("button", { class: "btn sm", onclick: () => navigator.share({ title: t.name, text: `Help us help ${t.pet}.`, url: link }).catch(() => {}) }, "Share…") : null),
+   $("div", { class: "small", style: "margin-top:8px" }, "Tip: a note about why you care, sent to ten people you know, beats a post to hundreds. Name one pet; one named animal moves people more than numbers."))); }
+  // leaderboard
+  left.append($("div", { class: "card" }, $("h2", {}, "Leaderboard"), $("table", {}, $("thead", {}, $("tr", {}, ["Member", "Raised", "Goal", "Joined through them"].map(x => $("th", {}, x)))), $("tbody", {}, s.board.map((b, i) => $("tr", {}, $("td", {}, (i === 0 && b.raised > 0 ? "🏅 " : "") + b.name), $("td", {}, usd(b.raised)), $("td", {}, Math.min(100, Math.round(100 * b.raised / Math.max(1, b.goal))) + "%"), $("td", {}, String(b.recruited))))))));
+  const feed = $("ul", { class: "feed" }); s.recent.forEach(g => { const m = T.members.find(x => x.code === g.member); feed.append($("li", {}, `${g.name || "Someone"} gave ${usd(g.amount)}${m ? " through " + m.name : ""}`, g.msg ? ` · "${g.msg}"` : "", $("time", {}, ago(g.t)))); });
+  left.append($("div", { class: "card" }, $("h2", {}, "Recent gifts"), feed, $("div", { class: "small" }, "Names appear only when the giver chose to show them.")));
+  const r = s.ripple; left.append($("div", { class: "card" }, $("h2", {}, "The ripple"), $("p", { style: "margin:0 0 6px" }, `${r.recruited} of ${s.members} members joined through another member's link, ${usd(r.viaMembers)} (${Math.round(r.viaShare * 100)}%) of this team's money came through member links, and the longest chain is ${r.maxDepth} link${r.maxDepth === 1 ? "" : "s"} deep.`), $("div", { class: "small" }, "Why we build it this way: a personal ask is one of the main drivers of giving in the research (Bekkers & Wiepking 2011), and a visible shared effort makes it easy to ask. Each link carries only a team and member code, with no cookies and no tracking.")));
+  if (!T.seeded || t.id.startsWith("t") && /^t[123]$/.test(t.id)) main.append($("div", { class: "note" }, "Demo teams and gifts are synthetic. Gifts you make here are simulated and stay in this browser."));
+ }
+ function thanks(g) { const d = $("dialog"); d.append($("b", {}, "Thank you!"), $("p", {}, `Your $${g.amount} gift is on the team page now${g.name ? ", with your name" : ", as Someone"}.`), $("p", {}, "Want to multiply it? Ask three friends, or join the team and get your own link."), $("menu", {}, $("button", { class: "btn primary", onclick: () => { d.close(); d.remove(); } }, "Close"))); document.body.append(d); d.showModal(); }
+ function render() { main.replaceChildren(); tid ? teamPage() : directory(); }
+ render();
+ window.__teams = { T: () => T };
+})();
+</script></body></html>

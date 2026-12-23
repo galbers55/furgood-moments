@@ -14,6 +14,7 @@ let db = fs.existsSync(FILE) ? JSON.parse(fs.readFileSync(FILE, "utf8")) : { don
 const save = () => { fs.writeFileSync(FILE + ".tmp", JSON.stringify(db)); fs.renameSync(FILE + ".tmp", FILE); };
 const sign = id => crypto.createHmac("sha256", SECRET).update(id).digest("hex").slice(0, 24);
 const ok = (a, b) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && crypto.timingSafeEqual(x, y); };
+const parts0 = p => p.split("/");
 const hits = new Map();   // in-memory per-IP counter, never stored
 const limited = ip => { const k = ip + ":" + Math.floor(Date.now() / 60000), n = (hits.get(k) || 0) + 1; hits.set(k, n); if (hits.size > 5000) hits.clear(); return n > 60; };
 
@@ -43,6 +44,18 @@ export function handler(req, res) {
       if (g.consentEmail === true && !d.consent.email) d.consent = { email: true, at: Date.now() };
       if (g.kind === "monthly") d.monthly = { amount: g.amount, since: Date.now(), cancelled: null, pet: String(g.pet || "").slice(0, 30) };
       db.gifts.push({ id: "g" + (db.gifts.length + 1), donor: d.id, pet: String(g.pet || "").slice(0, 30), amount: g.amount, kind: g.kind, t: Date.now(), campaign: "widget", source: d.source, simulated: true }); save(); return send(res, 201, { donor: d.id, manage: `/v1/me?d=${d.id}&sig=${sign(d.id)}` }); }
+    if (parts0(p)[2] === "teams") {   // public team endpoints (simulated gifts); a payment webhook should create real team gifts
+      const pp = parts0(p), T = db.teams = db.teams || { teams: [], members: [], gifts: [] }, clean = (v, n) => String(v || "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, n);
+      if (req.method === "GET" && pp[3]) { const st = FG.teamStats(T, pp[3]); return st ? send(res, 200, st) : send(res, 404, {}); }
+      if (req.method === "GET") return send(res, 200, T.teams.map(t => { const s = FG.teamStats(T, t.id); return { id: t.id, name: t.name, pet: t.pet, goal: t.goal, raised: s.raised, members: s.members }; }));
+      if (limited(ip)) return send(res, 429, { error: "slow down" }); const b = await body(req);
+      if (req.method === "POST" && !pp[3]) { const name = clean(b.name, 60), me = clean(b.captain, 40), story = clean(b.story, 400), goal = Math.round(+b.goal); if (!name || !me || story.length < 20 || !(goal >= 25 && goal <= 5000)) return send(res, 400, { error: "bad team" });
+        const id = "t" + (T.teams.length + 1), code = id + "m1"; T.teams.push({ id, name, story, goal, pet: clean(b.pet, 30), created: Date.now(), ends: Date.now() + 45 * 86400000, captain: code }); T.members.push({ code, team: id, name: me, goal: Math.max(25, Math.round(goal / 4)), joined: Date.now(), recruitedBy: null }); save(); return send(res, 201, { team: id, member: code }); }
+      if (req.method === "POST" && pp[4] === "join") { const t = T.teams.find(x => x.id === pp[3]); const name = clean(b.name, 40), goal = Math.round(+b.goal); if (!t || !name || !(goal >= 25 && goal <= 2000)) return send(res, 400, { error: "bad join" }); const via = T.members.find(m => m.code === b.via && m.team === t.id);
+        const code = t.id + "m" + (T.members.filter(m => m.team === t.id).length + 1); T.members.push({ code, team: t.id, name, goal, joined: Date.now(), recruitedBy: via ? via.code : t.captain }); save(); return send(res, 201, { member: code }); }
+      if (req.method === "POST" && pp[4] === "gifts") { const t = T.teams.find(x => x.id === pp[3]); if (!t || !(b.amount >= 1 && b.amount <= 100)) return send(res, 400, { error: "bad gift" }); const via = T.members.find(m => m.code === b.via && m.team === t.id), show = b.showName === true;
+        T.gifts.push({ id: "tg" + (T.gifts.length + 1), team: t.id, member: via ? via.code : null, amount: b.amount, name: show ? clean(b.name, 40) || null : null, msg: show ? clean(b.msg, 80) : "", t: Date.now(), simulated: true }); save(); return send(res, 201, {}); }
+      return send(res, 404, {}); }
     if (p === "/v1/unsubscribe") { const id = u.searchParams.get("d") || "", d = db.donors.find(x => x.id === id); if (!d || !ok(u.searchParams.get("sig") || "", sign(id))) return send(res, 403, { error: "bad link" }); d.unsubscribed = true; d.consent = { email: false }; save(); return send(res, 200, { ok: true }); }
     if (p === "/v1/me") {   // donor self-service (signed link): see data, cancel monthly, erase. Mirrors the donor-portal features of big CRMs.
       const id = u.searchParams.get("d") || "", d = db.donors.find(x => x.id === id && !x.deleted); if (!d || !ok(u.searchParams.get("sig") || "", sign(id))) return send(res, 403, { error: "bad link" });

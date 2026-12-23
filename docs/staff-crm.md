@@ -14,6 +14,12 @@ Documentation CC BY 4.0, code MIT. Demo with synthetic donors; everything stays 
 | Import / export | CSV import (email required, blank consent means no consent, duplicates skipped); export defaults to consented donors only; spreadsheet formula injection is defused; exports are logged |
 | Audit log | Who did what (admins only) |
 
+## Round 2 changes
+- **Today** is a dashboard of drafted approval cards (thank-yous, monthly asks, personal notes, sponsor check-ins, team invitations). Each card shows a shared template, a preview of three sample recipients, an editable template, a recipient list with per-person customization, and one button to approve the whole group. Donors without email consent become call tasks instead of emails.
+- **Messages** uses the same cards for the rule-planned journeys, one card per kind of message rather than one per donor.
+- **Campaigns** are clickable: results, edit, archive, create, and send an appeal to a segment. Team campaigns come from `team.html`.
+- Seeded synthetic data: tasks, notes, campaigns, teams, activity.
+
 ## Roles
 admin (everything), fundraiser (donors, gifts, consent, approve messages, tasks, campaigns, export), coordinator (view, edit donor details, tasks), viewer (read only). The demo has a role picker; the server (`server/server.mjs`) enforces the same table from `fg-core.js` with bearer tokens set in `FG_TOKENS`, e.g. `FG_TOKENS="fundraiser:...,viewer:..."` plus `FG_ADMIN_TOKEN`. Tokens come from the environment only. Single-token roles are a starting point; use real sign-in (SSO or magic links) for a shelter with several staff.
 
