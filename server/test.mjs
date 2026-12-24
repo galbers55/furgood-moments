@@ -1,6 +1,7 @@
 // End-to-end check of the server API on a temp file. Run: node server/test.mjs
 import assert from "node:assert/strict"; import http from "node:http"; import fs from "node:fs"; import os from "node:os";
 process.env.FG_DATA = os.tmpdir() + "/fg-test-" + process.pid + ".json"; process.env.FG_ADMIN_TOKEN = "t0ken"; process.env.FG_SECRET = "s3cret"; process.env.FG_TOKENS = "fundraiser:fr0,viewer:vw0,coordinator:co0";
+process.env.FG_DEMO_LINKS = "1";
 const { handler } = await import("./server.mjs"); const FG = (await import("../fg-core.js")).default;
 const srv = http.createServer(handler).listen(0); const base = "http://127.0.0.1:" + srv.address().port;
 const call = async (m, p, b, h) => { const r = await fetch(base + p, { method: m, body: b ? JSON.stringify(b) : undefined, headers: h }); return { s: r.status, j: await r.json().catch(() => null) }; };
@@ -161,4 +162,28 @@ assert.ok(!fs.readFileSync(process.env.FG_DATA, "utf8").includes("a@example.org"
   assert.equal((await call("POST", "/v1/autonomy/settings", { mode: "guided" }, A)).j.mode, "guided"); r = await call("POST", "/v1/jobs/nightly", {}, A); assert.equal(r.j.autonomy, null);
   r = await call("GET", "/v1/audit", null, A); assert.ok(r.j.some(a => a.action === "autonomy-settings") && r.j.some(a => a.action === "audit-review") && r.j.some(a => a.action === "autonomy-clear"), "changes are in the audit log");
   await call("POST", "/v1/llm/settings", { enabled: false }, A); setC(null); }
+// ---- people and access (stage 14): users, magic links, sessions, custom roles, overrides, audit
+{ const bear = t => ({ authorization: "Bearer " + t }), login = async email => { const m = await call("POST", "/v1/auth/magic", { email }); if (!m.j.link) return { m }; const t = m.j.link.split("#login=")[1]; const rd = await call("POST", "/v1/auth/redeem", { token: t }); return { m, rd, t, h: rd.j && rd.j.token ? bear(rd.j.token) : null }; };
+  for (const [name, tok] of [["fundraiser", FR], ["coordinator", CO], ["viewer", VW]]) { assert.equal((await call("GET", "/v1/users", null, tok)).s, 403, name + " cannot list people"); assert.equal((await call("POST", "/v1/users", { name: "x", email: "x@y.org", role: "viewer" }, tok)).s, 403); assert.equal((await call("POST", "/v1/roles", { name: "z", perms: [] }, tok)).s, 403); }
+  assert.equal((await call("GET", "/v1/users")).s, 401, "no token");
+  assert.equal((await call("POST", "/v1/users", { name: "Ana", email: "ana@example.org", role: "admin" }, A)).s, 200); assert.equal((await call("POST", "/v1/users", { name: "Ana2", email: "ana@example.org", role: "admin" }, A)).s, 400, "duplicate");
+  assert.equal((await call("POST", "/v1/users", { name: "Fay", email: "fay@example.org", role: "fundraiser" }, A)).s, 200);
+  let x = await login("nobody@example.org"); assert.equal(x.m.s, 200); assert.equal(x.m.j.sent, true); assert.equal(x.m.j.link, undefined, "same answer for unknown address");
+  const ana = await login("ana@example.org"); assert.ok(ana.h, "admin signs in with a link"); assert.equal(ana.rd.j.role, "admin"); assert.equal((await call("POST", "/v1/auth/redeem", { token: ana.t })).s, 401, "link is single use"); assert.equal((await call("POST", "/v1/auth/redeem", { token: "x".repeat(48) })).s, 401);
+  const fay = await login("fay@example.org"); assert.equal(fay.rd.j.role, "fundraiser"); assert.equal((await call("GET", "/v1/donors", null, fay.h)).s, 200); assert.equal((await call("GET", "/v1/users", null, fay.h)).s, 403, "session role is enforced");
+  assert.equal((await call("GET", "/v1/users", null, ana.h)).j.users.length, 2);
+  // last admin and self rules (the static admin token does not count as a person)
+  const ana1 = (await call("GET", "/v1/users", null, ana.h)).j.users.find(u => u.email === "ana@example.org").id, fay1 = (await call("GET", "/v1/users", null, ana.h)).j.users.find(u => u.email === "fay@example.org").id;
+  assert.equal((await call("PATCH", "/v1/users/" + ana1, { status: "deactivated" }, ana.h)).s, 400, "cannot deactivate yourself"); assert.equal((await call("PATCH", "/v1/users/" + ana1, { role: "viewer" }, ana.h)).s, 400, "cannot demote yourself"); assert.equal((await call("PATCH", "/v1/users/" + ana1, { status: "deactivated" }, A)).s, 400, "last admin"); assert.equal((await call("DELETE", "/v1/users/" + ana1, null, A)).s, 400);
+  // custom role and override
+  r = await call("POST", "/v1/roles", { name: "Events lead", perms: ["tasks", "campaigns", "money"] }, ana.h); assert.equal(r.s, 200); const rk = r.j.key; assert.equal((await call("POST", "/v1/roles", { name: "Admin", perms: [] }, ana.h)).s, 400, "built-in name");
+  assert.equal((await call("PATCH", "/v1/users/" + fay1, { role: rk }, ana.h)).s, 200); assert.equal((await call("GET", "/v1/outbox", null, fay.h)).s, 403, "role change applies at once (no approve)"); assert.equal((await call("GET", "/v1/tasks", null, fay.h)).s, 200); assert.equal((await call("GET", "/v1/audit", null, fay.h)).s, 403);
+  r = await call("PATCH", "/v1/users/" + fay1, { grant: ["audit"] }, ana.h); assert.equal(r.s, 200); assert.ok(r.j.warnings.length === 1); assert.equal((await call("GET", "/v1/audit", null, fay.h)).s, 200, "override grants audit"); assert.equal((await call("DELETE", "/v1/roles/" + rk.slice(2), null, ana.h)).s, 400, "role in use");
+  // deactivation is immediate and signs the person out; a deactivated person gets no new link
+  assert.equal((await call("PATCH", "/v1/users/" + fay1, { status: "deactivated" }, ana.h)).s, 200); assert.equal((await call("GET", "/v1/donors", null, fay.h)).s, 401, "deactivated session rejected"); x = await login("fay@example.org"); assert.equal(x.m.j.link, undefined, "no link for a deactivated person");
+  assert.equal((await call("PATCH", "/v1/users/" + fay1, { status: "active" }, ana.h)).s, 200); assert.equal((await call("POST", "/v1/auth/signout", {}, ana.h)).s, 200); assert.equal((await call("GET", "/v1/users", null, ana.h)).s, 401, "signed out");
+  // every access change is audited; the invite and link emails are simulated; no password is stored anywhere
+  r = await call("GET", "/v1/audit", null, A); for (const a of ["user-invite", "user-change", "role-save", "magic-link", "signed-in", "signed-out"]) assert.ok(r.j.some(e => e.action === a), "audited: " + a);
+  r = await call("GET", "/v1/outbox", null, A); assert.ok(r.j.some(m => m.step === "invite" && m.simulated) && r.j.some(m => m.step === "magic" && m.simulated));
+  assert.ok(!/password/i.test(fs.readFileSync(process.env.FG_DATA, "utf8")), "no password field is ever stored"); }
 console.log("server tests passed"); srv.close(); fs.unlinkSync(process.env.FG_DATA);

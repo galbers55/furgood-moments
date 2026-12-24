@@ -98,6 +98,13 @@ The server enforces the same: settings need `settings`; the audit queue, verify 
 
 A widget the role may not see is not drawn, not counted and not written into a digest. A role that cannot see any widget of a board is told so in words. Server: the dashboards are computed in the browser from data the role can already read, so there is no new endpoint.
 
+## Team and access (stage 14)
+| Control | admin | fundraiser | coordinator | viewer |
+|---|:-:|:-:|:-:|:-:|
+| Team and access tab, invite, change role, deactivate, remove, custom roles, per-person access (`users`) | yes | hidden | hidden | hidden |
+
+Server: all `/v1/users` and `/v1/roles` routes need `users`. Custom roles and per-person access are enforced by the same check. See `docs/access.md`.
+
 ## Demo note
 The role picker in the header is for demonstration. In production sign-in sets the role and the server enforces it.
 

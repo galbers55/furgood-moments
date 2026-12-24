@@ -3,13 +3,14 @@
 // contact details only where the role has "pii", amounts only where it has "money". The server enforces the same table (server/test.mjs).
 import http from "node:http"; import fs from "node:fs"; import path from "node:path"; import assert from "node:assert/strict"; import { createRequire } from "node:module";
 const require = createRequire(import.meta.url); const { chromium } = require("playwright"); const FG = (await import("../fg-core.js")).default;
+const setRole = async (pg, v) => { await pg.evaluate(() => { document.getElementById("prof").open = true; }); await pg.selectOption("#role", v); await pg.evaluate(() => { document.getElementById("prof").open = false; }); };
 const root = path.resolve(new URL("..", import.meta.url).pathname), types = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json" };
 const srv = http.createServer((q, r) => { const f = path.join(root, q.url.split("?")[0].replace(/^\/$/, "/staff.html")); fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { "content-type": types[path.extname(f)] || "application/octet-stream" }); r.end(d); }); }).listen(0);
 const url = "http://127.0.0.1:" + srv.address().port + "/staff.html";
-const TABPERM = { today: "view", autopilot: "approve", donors: "view", tasks: "view", calls: "pii", messages: "approve", campaigns: "money", reports: "money", data: "export", connect: "settings", audit: "audit", settings: "settings" };
+const TABPERM = { today: "view", autopilot: "approve", donors: "view", tasks: "view", calls: "pii", messages: "approve", campaigns: "money", reports: "money", data: "export", connect: "settings", audit: "audit", settings: "settings", access: "users" };
 const browser = await chromium.launch(), page = await browser.newPage(), errs = []; page.on("pageerror", e => errs.push(e.message)); page.on("dialog", d => d.accept());
-await page.goto(url); await page.waitForSelector("h2");
-for (const role of Object.keys(FG.ROLES)) { await page.selectOption("#role", role); await page.waitForTimeout(100);
+await page.goto(url); await page.waitForSelector("h2"); await page.click("[data-signin=u-ana]", { timeout: 1500 }).catch(() => {});
+for (const role of Object.keys(FG.ROLES)) { await setRole(page, role); await page.waitForTimeout(100);
   const tabs = await page.$$eval("#tabs button", b => b.map(x => x.dataset.k)), want = Object.keys(TABPERM).filter(k => FG.can(role, TABPERM[k])); assert.deepEqual(tabs, want, `${role}: tabs`);
   for (const k of tabs) { await page.click(`#tabs button[data-k=${k}]`); await page.waitForTimeout(150);
     const r = await page.evaluate(() => { const m = document.getElementById("main"), t = m.innerText; return { dis: m.querySelectorAll("[disabled]").length, bad: /\bnull\b|undefined|NaN|\[object/.test(t), emails: (t.match(/[\w.+-]+@[\w-]+\.\w+/g) || []).length }; });

@@ -61,6 +61,6 @@ const csv = FG.reportCSV(rb).split("\n"); assert.equal(csv[0], "section,label,va
 assert.equal(FG.reportBuild(Object.assign({}, ctx, { gifts: [] }), "board", 30, now).sections[0].rows[0].status, "none", "no earlier period means no colour");
 // OpenAPI: every documented route exists in the server, and every server /v1 route family is documented
 const api = JSON.parse(nodefs.readFileSync(new URL("../openapi.json", import.meta.url))), srv = nodefs.readFileSync(new URL("../server/server.mjs", import.meta.url), "utf8");
-for (const [p, ops] of Object.entries(api.paths)) { const lit = p.replace(/\{[^}]+\}/g, "").replace(/\/$/, ""); assert.ok(srv.includes('"' + lit + '"') || srv.includes('"' + lit.split("/")[2] + '"'), "server has " + p); for (const mth of Object.keys(ops)) assert.ok(["get", "post", "put", "delete"].includes(mth)); }
+for (const [p, ops] of Object.entries(api.paths)) { const lit = p.replace(/\{[^}]+\}/g, "").replace(/\/$/, ""); assert.ok(srv.includes('"' + lit + '"') || srv.includes('"' + lit.split("/")[2] + '"'), "server has " + p); for (const mth of Object.keys(ops)) assert.ok(["get", "post", "put", "patch", "delete"].includes(mth)); }
 assert.ok(api.paths["/v1/webhooks/{source}"].post["x-permission"] === "signature" && JSON.stringify(api).includes("x-fg-signature"));
 console.log("stage 10b part 2 tests passed");
