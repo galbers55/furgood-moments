@@ -1,4 +1,4 @@
-# Inbox to tasks: connector design (email, Teams meetings, phone calls)
+# Inbox to tasks (now a drawer inside the Tasks tab): connector design (email, Teams meetings, phone calls)
 
 **Nothing is connected in the demo.** No mailbox, Teams tenant or phone platform is read. Staff paste text (or load synthetic samples shipped in `staff.html`), and a local rules-based reader in the browser proposes tasks, notes, leads and donor signals. There is no AI model and no upload. The pasted text is discarded after the person approves or dismisses the proposals. This document describes how real connectors could feed the same reader. **Vendor API names, scopes and limits below are from memory and must be checked in each vendor's own current documentation before building.**
 

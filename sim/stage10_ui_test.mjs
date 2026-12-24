@@ -42,8 +42,8 @@ const [dl] = await Promise.all([page.waitForEvent("download"), page.click("butto
 assert.ok(await page.evaluate(() => window.__staff.S().audit.some(a => /export-person/.test(a.action || a.what || JSON.stringify(a)))), "export is audited");
 
 // Reports and Connect (stage 10b)
-await page.click("#tabs button[data-k=reports]"); assert.ok(/Board summary/.test(await page.innerText("main")) && /Decisions needed/.test(await page.innerText("main")));
-await page.click("details.dr > summary:has-text('Send and schedule')"); await page.fill('textarea[aria-label="Recipients"]', "board@example.org, ceo@example.org"); await page.click("button:has-text('Send now')");
+await page.click("#tabs button[data-k=reports]"); await page.click("details.dr > summary:has-text('Written reports')"); assert.ok(/Board summary/.test(await page.innerText("main")) && /Decisions needed/.test(await page.innerText("main")));
+await page.click("details.dr > summary:has(.ttl:text-is('Send and schedule'))");  await page.fill('textarea[aria-label="Recipients"]', "board@example.org, ceo@example.org"); await page.locator("details.dr:has(.ttl:text-is('Send and schedule')) button:has-text('Send now')").click();
 assert.equal(await page.evaluate(() => window.__staff.S().outbox.filter(m => m.journey === "report" && m.simulated).length), 2, "simulated send recorded");
 await page.click("#tabs button[data-k=connect]"); assert.ok(/Not built/.test(await page.innerText("main")), "connectors are honest about status");
 await page.click("details.dr > summary:has-text('Import a CSV')");

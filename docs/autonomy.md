@@ -18,6 +18,7 @@
 5. **Autonomy ledger and tiles.** Every decision is recorded as *auto* or *human*, with a reason for each human touch. The **Autonomy rate** tile is the share of actions in the last 30 days with no human touch (green from 90%, red under 60%). The **Audit pass rate** tile sits beside it. A high autonomy rate is only good while the pass rate is high: read them together. Transactional receipts are not counted as autonomy, because they never needed a decision.
 
 ## Also done without a person
+- **Task auto-close** (`FG.autoCloseTasks`, stage 12): a thank-you task closes when its thank-you is sent, a win-back call task when the donor gives or a call is logged, a follow-up when its message goes out. No evidence, no close. Shown as "Closed by the system, because ..." with Reopen, audited, counted as no-human-touch.
 - **Task triage** (`FG.triageTasks`): routine open tasks get a priority (overdue becomes high) and an owner from plain keyword rules. Anything that reads as a complaint, grief or anger is left for a person and marked as such. It never closes or deletes a task.
 - **Campaign calendar drafts** (`FG.calendarDrafts`): when a festival enters its planning window, a draft campaign is created. A draft never starts by itself; starting one is a person's click.
 

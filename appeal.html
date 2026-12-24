@@ -18,9 +18,11 @@
  .small{font-size:13px;color:var(--muted)} .share{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px} .share a,.share button{min-height:44px;display:inline-flex;align-items:center;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--ink);font:inherit;text-decoration:none;cursor:pointer}
  pre{white-space:pre-wrap;font:inherit;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:14px;margin:8px 0} [hidden]{display:none!important}
  .count{font-variant-numeric:tabular-nums;font-weight:700}
+ .brandbar{display:flex;gap:12px;align-items:center;margin:0 0 12px} .brandbar img{max-height:48px;max-width:120px;border-radius:8px} .brandbar b{font-size:18px}
 </style></head><body>
 <div class="wrap">
  <p class="demo" id="demo"><b>Demo page.</b> No payment is taken and nothing leaves your browser. Campaign figures are a snapshot passed in the link; a live deployment serves them from the server.</p>
+ <div class="brandbar" id="brandbar" hidden><img id="brandlogo" alt="" hidden><div><b id="brandname"></b><div class="small" id="brandtag"></div></div></div>
  <section class="hero" id="hero" aria-labelledby="t">
   <div class="kick" id="kick"></div><h1 id="t"></h1><p id="story"></p><p id="match" class="small" hidden></p>
   <div class="thermo"><div class="bar" role="progressbar" aria-label="Progress toward the goal" id="bar"><i id="fill" style="width:0"></i></div>
@@ -53,6 +55,11 @@
  let extra = 0, extraN = 0, sel = 25;
  $("hero").classList.add(c.page === "giving-day" ? "giving-day" : c.page === "monthly" ? "monthly" : "std");
  $("kick").textContent = c.page === "giving-day" ? "Giving day appeal" : c.page === "monthly" ? "Monthly sponsors" : "Appeal";
+ // organization brand: colours and name from the link, logo only from this browser's own settings (too big for a link)
+ { const hx = v => /^#[0-9a-f]{6}$/i.test(v || ""), dk = h => "#" + [1, 3, 5].map(i => Math.round(parseInt(h.slice(i, i + 2), 16) * .8).toString(16).padStart(2, "0")).join("");
+  const b = c.brand || {}; if (hx(b.primary)) { const r = document.documentElement.style; r.setProperty("--accent", b.primary); r.setProperty("--accent-d", dk(b.primary)); }
+  let logo = ""; try { const l = JSON.parse(localStorage.getItem("fg_brand") || "{}").logo; if (/^data:image\/(png|jpeg|svg\+xml|webp);base64,/.test(l || "")) logo = l; } catch (e) {}
+  if (b.name || logo) { $("brandbar").hidden = false; $("brandname").textContent = b.name || c.shelter; $("brandtag").textContent = b.tagline || ""; if (logo) { $("brandlogo").src = logo; $("brandlogo").hidden = false; } } }
  $("t").textContent = c.name; document.title = c.name + " – " + c.shelter; $("story").textContent = c.desc || "Every gift goes to the animals in the care of " + c.shelter + ".";
  if (c.match) { $("match").hidden = false; $("match").textContent = c.match; }
  if (c.page === "monthly") { $("mon").checked = true; $("monTxt").textContent = "Monthly gift (this is what this page is for). You can cancel or change it any time."; sel = 10; }

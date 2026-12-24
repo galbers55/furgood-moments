@@ -9,7 +9,7 @@ Rule: if a role cannot act on something, it is not shown. No greyed-out buttons,
 | pii | see email addresses and contact details | yes | yes | no | no |
 | money | see gift amounts, totals, donor segments, campaign money | yes | yes | no | yes |
 | notes | read and write donor notes | yes | yes | yes | no |
-| tasks | create, complete, snooze tasks; use Inbox to tasks | yes | yes | yes | no |
+| tasks | create, complete, snooze tasks (Select all, Deselect all, bulk hide and bring back are shown only with this permission); use Inbox to tasks | yes | yes | yes | no |
 | edit | add or edit donors, add prospects and calls, leads | yes | yes | no | no |
 | gift | record offline gifts | yes | yes | no | no |
 | consent | change consent, confirm a donor signal, clear a pause | yes | yes | no | no |
@@ -30,7 +30,7 @@ Rule: if a role cannot act on something, it is not shown. No greyed-out buttons,
 | Autopilot | approve | yes | yes (queues only) | no | no |
 | Donors | view | full | full, no erase | names, tags, notes, tasks | names, segments, amounts; no emails |
 | Tasks | view | act | act | act | read only |
-| Inbox to tasks | tasks | yes | yes | yes (tasks and notes only) | no |
+| Add from email, meeting or call (a drawer inside Tasks; the old Inbox tab and #inbox link now open Tasks) | tasks | yes | yes | yes (tasks and notes only) | no |
 | Calls | pii | yes | yes | no | no |
 | Messages | approve | yes | yes | no | no |
 | Campaigns | money | edit | edit | no | read only |
@@ -84,6 +84,19 @@ When the layer is off, no AI control is shown to anyone. The server enforces the
 | Audit queue (Pass/Fail), check a draft, Autonomy and Audit tiles | yes | yes | hidden | hidden |
 
 The server enforces the same: settings need `settings`; the audit queue, verify and the tiles' data need `approve`.
+
+## Dashboards (stage 13)
+| Control | admin | fundraiser | coordinator | viewer |
+|---|:-:|:-:|:-:|:-:|
+| Dashboards tab (needs `money`) | yes | yes | hidden | yes (read only) |
+| Money widgets (raised, gifts, donors, retention, ...) | yes | yes | hidden | yes |
+| Task backlog, New donors, Malaysia seasons (`view`) | yes | yes | hidden | yes |
+| Autonomy rate, Audit pass rate, Unsubscribe rate (`approve`) | yes | yes | hidden | hidden |
+| Own boards: New, Duplicate, Rename, Delete, Customize, Add widget (`edit`) | yes | yes | hidden | hidden |
+| Edit an organization board, Lock for everyone, Metric definitions, Organization brand (`settings`) | yes | hidden | hidden | hidden |
+| Send or schedule a digest, CSV per widget (`export`) | yes | yes | hidden | hidden |
+
+A widget the role may not see is not drawn, not counted and not written into a digest. A role that cannot see any widget of a board is told so in words. Server: the dashboards are computed in the browser from data the role can already read, so there is no new endpoint.
 
 ## Demo note
 The role picker in the header is for demonstration. In production sign-in sets the role and the server enforces it.
