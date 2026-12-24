@@ -258,7 +258,7 @@
   /* ---------- 8. Autopilot: the system does the routine work inside limits a human sets ---------- */
   // Levels per rule: "off" | "suggest" (drafts wait for a person) | "auto" (sent inside the guardrails). Everything is consent-gated except
   // transactional receipts. Anything outside policy goes to an exceptions queue instead of being sent. Sending itself is done by an adapter (simulated here).
-  const POLICY = () => ({ kill: false, levels: {}, g: { perDonorPerWeek: 1, quietStart: 21, quietEnd: 8, dailySendCap: 60, maxAsk: 25, minConfidence: 0.5, majorGift: 250, excludeTags: ["do-not-solicit", "major-prospect"], holdoutPct: 10, unsubPauseRate: 0.02, liftFloor: 0, coldPerDay: 5 } });
+  const POLICY = () => ({ kill: false, mode: "guided", levels: {}, g: { perDonorPerWeek: 1, quietStart: 21, quietEnd: 8, dailySendCap: 60, maxAsk: 25, minConfidence: 0.5, majorGift: 250, excludeTags: ["do-not-solicit", "major-prospect"], holdoutPct: 10, unsubPauseRate: 0.02, liftFloor: 0, coldPerDay: 5 } });
   const h01 = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return ((h >>> 0) % 10000) / 10000; };
   const inHoldout = (id, pct) => h01("hold:" + id) < (pct === undefined ? 10 : pct) / 100;
   const SEND_HOURS = [9, 13, 18];
@@ -292,7 +292,9 @@
       pick: c => c.donors.filter(x => x.st.n >= 2 && c.now - lastSent(c.state, x.d.id, "invite") > 60 * DAY).map(x => ({ d: x.d, key: "invite|" + x.d.id + "|" + Math.floor(c.now / (60 * DAY)), why: `${x.st.n} gifts, loyal supporter` })) },
   ];
   AUTO_RULES.forEach(r => r.def = r.def || "suggest");
-  const policyLevel = (P, r) => (P.levels && P.levels[r.id]) || r.def;
+  // Order of precedence: a level the admin set on the journey wins; otherwise Autonomous mode makes routine journeys Auto (or whatever the per-journey autonomy setting says); otherwise the built-in default.
+  // If audits have fallen below the floor, anything that would send by itself is held at Suggest until an admin clears it. The kill switch is handled by autopilotRun.
+  const policyLevel = (P, r) => { let lv = (P.levels && P.levels[r.id]) || null; const A = P.autonomy || {}; if (!lv && P.mode === "autonomous") lv = (A.journeys && A.journeys[r.id]) || "auto"; lv = lv || r.def; if (lv === "auto" && P.mode === "autonomous" && A.downshift) lv = "suggest"; return lv; };
   function persona(d) { return personaOf(context({ ref: d.source === "friend" ? "x" : "" }), d.motive); }
   function chooseSendHour(post, persona, rng, P) { const g = P.g; let best = SEND_HOURS[0], bv = -1; SEND_HOURS.forEach(h => { if (h >= g.quietStart || h < g.quietEnd) return; const c = cell(post, "send", persona, String(h)), v = beta(1 + c.conv, 1 + c.n - c.conv, rng); if (v > bv) { bv = v; best = h; } }); return best; }
   function health(state, P, now, post) {
@@ -329,8 +331,8 @@
       run.sent.push(Object.assign(base, { hour })); }); });
     return run; }
   const msgFor = (state, ruleId, vars) => { const r = AUTO_RULES.find(z => z.id === ruleId), T = (state.templates && state.templates[ruleId]) || (ruleId === "thanks24" ? thankTemplate(state, vars) : r); return { subject: render(T.subject, vars), body: render(T.body, vars) }; };
-  function applyRun(state, run, now) { state.outbox = state.outbox || []; run.sent.forEach(i => { const m = msgFor(state, i.rule, i.vars); state.outbox.push({ donor: i.donor, to: i.to, journey: "auto", step: i.rule, key: i.key, status: "sent", t: now, auto: true, transactional: i.transactional, hour: i.hour, persona: i.persona, subject: m.subject, body: m.body + (i.transactional ? "" : "\n\nUnsubscribe: {unsubscribe_link}") }); });
-    state.exceptions = (state.exceptions || []).filter(e => e.status !== "open" || run.exceptions.concat(run.suggested).every(z => z.key !== e.key) || true); run.exceptions.forEach(e => { if (!(state.exceptions || []).some(z => z.key === e.key && z.status === "open")) state.exceptions.push({ id: "x" + Math.random().toString(36).slice(2, 8), status: "open", t: now, rule: e.rule, key: e.key, donor: e.donor, to: e.to, reason: e.reason, why: e.why, vars: e.vars, kind: e.kind || "donor" }); });
+  function applyRun(state, run, now) { state.outbox = state.outbox || []; run.sent.forEach(i => { const m = i.draft || msgFor(state, i.rule, i.vars); state.outbox.push({ donor: i.donor, to: i.to, journey: "auto", step: i.rule, key: i.key, status: "sent", t: now, auto: true, transactional: i.transactional, hour: i.hour, persona: i.persona, subject: m.subject, body: m.body + (i.transactional ? "" : "\n\nUnsubscribe: {unsubscribe_link}") }); });
+    state.exceptions = (state.exceptions || []).filter(e => e.status !== "open" || run.exceptions.concat(run.suggested).every(z => z.key !== e.key) || true); run.exceptions.forEach(e => { if (!(state.exceptions || []).some(z => z.key === e.key && z.status === "open")) state.exceptions.push({ id: "x" + Math.random().toString(36).slice(2, 8), status: "open", t: now, rule: e.rule, key: e.key, donor: e.donor, to: e.to, reason: e.reason, why: e.why, vars: e.vars, kind: e.kind || "donor", code: e.code, ai: e.aiDraft ? e.aiDraft : undefined }); });
     state.suggested = run.suggested; state.runs = (state.runs || []).concat({ t: now, sent: run.sent.length, suggested: run.suggested.length, exceptions: run.exceptions.length, deferred: run.deferred.length, skipped: run.skipped, paused: run.paused, reasons: run.health.reasons }).slice(-60); return state; }
   function digest(run, state) { const by = {}; run.sent.forEach(i => by[i.rule] = (by[i.rule] || 0) + 1); const lines = [`Autopilot digest (simulated sends)`, run.paused ? "STATUS: paused. " + run.health.reasons.join(" ") : "STATUS: running inside policy.", `Sent: ${run.sent.length}${Object.keys(by).length ? " (" + Object.entries(by).map(([k, v]) => k + " " + v).join(", ") + ")" : ""}`, `Waiting for a person: ${run.suggested.length} drafts, ${run.exceptions.length} exceptions`, `Deferred by limits: ${run.deferred.length}`,
       `Left alone: ${Object.entries(run.skipped).map(([k, v]) => v + " " + k).join(", ") || "none"}`]; return lines.join("\n"); }
@@ -614,6 +616,135 @@
                   fundraiser: ["view", "edit", "gift", "consent", "export", "approve", "tasks", "notes", "campaigns", "pii", "money"],
                   coordinator: ["view", "tasks", "notes"], viewer: ["view", "money"] };
   const can = (role, perm) => !!(ROLES[role] && ROLES[role].includes(perm));
-  return { POLICY, AUTO_RULES, inHoldout, health, autopilotRun, applyRun, msgFor, digest, warmProspects, prospectScore, prospectDraft, PROSPECT_CATS, SOURCES, simAutopilot, ASSUME, LLM, estTokens, redact, restore, buckets, draftPrompt, mockDraft, DRAFT_SCHEMA, SUMMARY_SCHEMA, summaryPrompt, cleanSummary, mockSummary, llmUsage, llmCheck, llmCost, extractInbox, analyzeCall, callSentiment, dueFrom, applySignal, SIGNALS, seedTeams, teamStats, teamLink, ROLES, can, MOTIVES, PERSONAS, EXPERIMENTS, LADDERS, CONTROL, JOURNEYS, CAP, rngFrom, gamma, beta, median, quantile, context, personaOf, newPost, chooseArms, ingest, mergePost, lift, bestArms, copyFor,
+  /* ---------- 18. Autonomy mode: review by exception, not review by message ---------- */
+  // Guided = stage 7-10 behaviour (journeys you set to Auto send, everything else waits for a person).
+  // Autonomous = routine journeys default to Auto. A deterministic verifier checks every draft before it goes, a fixed list of situations always
+  // goes to a person, a sample of what was sent is audited afterwards, and a falling audit pass rate pulls the system back to Suggest by itself.
+  // Nothing here sends anything: every send in this project is simulated, and real accuracy needs live monitoring of real results.
+  const AUTONOMY_DEFAULTS = { aiDrafts: false, sample: 0.05, floor: 0.90, good: 0.95, minReviews: 10, humanGift: null, tasks: true, calendar: true, banned: [], journeys: {}, downshift: null, clearedAt: 0 };
+  const autoCfg = P => Object.assign({}, AUTONOMY_DEFAULTS, (P && P.autonomy) || {});
+  const isAutonomous = P => !!P && P.mode === "autonomous";
+  const REASONS = { complaint: "Complaint or unhappy message", angry: "Message that reads as angry", sensitive: "Sensitive situation (bereavement, memorial, hardship)", gift: "Gift over the personal-attention threshold", legal: "Legal, tax or medical claim", cold: "Cold first contact", verifier: "Draft failed the accuracy check", major: "High-value donor", confidence: "Model not confident", suggest: "Journey set to Suggest", downshift: "Paused to Suggest after audits fell", task: "Sensitive task", other: "Other" };
+  const SENSITIVE_RE = /\b(passed away|died|death|funeral|bereave\w*|in memory of|in loving memory|memorial|condolence\w*|grie[fv]\w*|late (husband|wife|mother|father|mum|mom|dad)|lost (my|our) (husband|wife|mother|father|mum|mom|dad|son|daughter|pet|dog|cat)|cancer|terminal|hospice|divorce|unemploy\w*|lost my job|can'?t afford|hardship|eviction)\b/i;
+  const ANGRY_RE = /\b(furious|outraged|disgust\w*|unacceptable|ridiculous|appalling|terrible|awful|worst|scam\w*|fraud\w*|rip[- ]?off|stop (emailing|texting|calling|contacting) me|leave me alone|how dare|sick of|fed up|harass\w*|spam\w*|unsubscribe me|remove me|never (again|giving|donate)|angry|livid)\b|!{3,}/i;
+  const COMPLAINT_RE = /\b(complain\w*|complaint|refund|chargeback|charged (me )?(twice|again|wrongly)|wrong amount|double[- ]charged|not (received|got) (a |my )?(receipt|thank)|dispute\w*|lawyer|solicitor|attorney|sue|legal action|regulator|report you|data (breach|leak)|my data|delete my (data|details|information))\b/i;
+  const CLAIM_RE = /\b(tax[- ]deductible|tax deduction|tax[- ]exempt|tax relief|claim (it )?(back )?on your tax|guarantee[sd]?|100 ?% of (your|every|each)|every (cent|dollar|penny|sen|ringgit)|will (cure|heal|save (his|her|its|their) life)|cure[sd]?|treatment will|no risk|risk[- ]free|legally|by law|is required by law|medical advice|diagnos\w*|prescri\w*)\b/i;
+  const FACT_RE = /\b(adopt(ed|ion)|surgery|operation|diagnos\w*|vaccinat\w*|microchip\w*|rescued (from|after|by)|found (in|on|by|abandoned|wandering)|years? old|months? old|weeks? old|neuter\w*|spay\w*|recover\w*|passed away|died|cancer|injur\w*|abused|abandon\w*|starv\w*|broken|fracture\w*|heartworm|parvo|distemper)\b/gi;
+  const PRESSURE_RE = /\b(last chance|act now|act fast|expires? (tonight|today|at midnight)|before it'?s too late|only \d+ (hours?|days?) left|hurry|running out of time|you are (the )?(only|last) (one|hope)|you'?re (the )?(only|last) (one|hope)|shame on|how can you (ignore|not)|if you don'?t.{0,40}(die|suffer|starve|put down|euthani[sz]\w*)|will be (put down|euthani[sz]ed|killed))\b|!{2,}/i;
+  const replyClass = text => { const t = String(text || ""); if (COMPLAINT_RE.test(t)) return "complaint"; if (SENSITIVE_RE.test(t)) return "sensitive"; if (ANGRY_RE.test(t)) return "angry"; return null; };
+  const numsIn = s => (String(s || "").replace(/\{[a-z_]+\}/gi, " ").match(/\d[\d,]*(?:\.\d+)?/g) || []).map(x => String(+x.replace(/,/g, "")));
+  const staffText = state => { const t = thanksCfg(state), s = state.settings || {}; return [state.shelter, state.update, t.impact, t.petNote, t.shelterNote, t.signer, t.title, s.shelter, s.update, s.impact].filter(Boolean).join(" \n "); };
+  const SOURCE_RE = /\{(\w+)\}/g;
+  // The accuracy check. draft = {subject, body}; ctx = {state, P, donor, vars, rule, transactional, hour, template:{subject, body}, now}.
+  // Deterministic: the same draft and context always give the same answer. Returns {ok, fails:[{code, msg}]}.
+  function verifyDraft(draft, ctx) {
+    const fails = [], add = (code, msg) => fails.push({ code, msg }), P = ctx.P || POLICY(), A = autoCfg(P), g = Object.assign(POLICY().g, P.g || {}), v = ctx.vars || {}, d = ctx.donor || {}, st = ctx.state || {}, now = ctx.now || Date.now();
+    const subject = String((draft && draft.subject) || ""), body = String((draft && draft.body) || ""), text = subject + "\n" + body, tpl = ctx.template || {};
+    if (subject.trim().length < 3 || body.trim().length < 20) add("length", "Draft is empty or too short.");
+    if (subject.length > 90 || body.length > 2600) add("length", "Draft is longer than the limits (subject 90, body 2,600 characters).");
+    const un = text.match(SOURCE_RE) || []; un.filter(t => t !== "{unsubscribe_link}").forEach(t => add("token", "Unfilled placeholder " + t + "."));
+    // numbers: only the donor's own figures, numbers the template already carries, shelter-written text, and the current year
+    const staff = staffText(st) + " \n " + String(tpl.subject || "") + " \n " + String(tpl.body || ""), allowed = new Set(numsIn(staff));
+    Object.keys(v).forEach(k => { numsIn(v[k]).forEach(n => allowed.add(n)); }); const yr = new Date(now).getUTCFullYear(); [yr - 1, yr, yr + 1].forEach(y => allowed.add(String(y)));
+    (st.gifts || []).filter(x => x.donor === d.id).forEach(x => { allowed.add(String(+x.amount)); if (x.id) numsIn(x.date).forEach(n => allowed.add(n)); });
+    const stray = numsIn(text).filter(n => !allowed.has(n)); if (stray.length) add("number", "Number not from this donor's record or the shelter's own text: " + Array.from(new Set(stray)).slice(0, 4).join(", ") + ".");
+    if (!ctx.transactional && +v.ask > g.maxAsk) add("ask", `Ask of ${v.ask} is above the policy limit of ${g.maxAsk}.`);
+    // animal and shelter facts: a fact word is allowed only if the shelter's own text, the template or this donor's gifts already say it
+    const corpus = (staff + " " + Object.keys(v).map(k => String(v[k])).join(" ")).toLowerCase(), invented = new Set(); (text.match(FACT_RE) || []).forEach(w => { const k = w.toLowerCase(); if (!corpus.includes(k)) invented.add(k); });
+    if (invented.size) add("fact", "Animal or shelter fact nobody wrote: " + Array.from(invented).slice(0, 4).join(", ") + ".");
+    const claim = text.match(CLAIM_RE); if (claim && !staff.toLowerCase().includes(claim[0].toLowerCase())) add("claim", "Legal, tax, medical or money-back claim: \"" + claim[0] + "\".");
+    const pressure = text.match(PRESSURE_RE); if (pressure) add("pressure", "False urgency or guilt: \"" + pressure[0] + "\".");
+    (A.banned || []).forEach(b => { if (b && text.toLowerCase().includes(String(b).toLowerCase())) add("banned", "Banned phrase: \"" + b + "\"."); });
+    const hi = body.match(/^\s*(?:hi|hello|dear|salam|apa khabar)\s+([^\s,!.]+)/i); if (hi && v.first && hi[1].toLowerCase() !== String(v.first).toLowerCase() && !/^(there|friend|supporter)$/i.test(hi[1])) add("name", `Greeting uses "${hi[1]}" but the donor is "${v.first}".`);
+    // consent, status and quiet hours are checked again at the last moment, whatever the planner decided
+    if (!ctx.transactional) { if (!(d.consent && d.consent.email)) add("consent", "No email marketing consent on record."); if (d.unsubscribed) add("consent", "Donor has unsubscribed."); if (d.pausedUntil && d.pausedUntil > now) add("consent", "Journeys are paused for this donor."); }
+    if (d.deleted) add("consent", "Donor record was erased."); if (!/^[^@\s]+@[^@\s]+$/.test(d.email || ctx.to || "")) add("consent", "No valid email address.");
+    if (!ctx.transactional && ctx.hour != null && (ctx.hour >= g.quietStart || ctx.hour < g.quietEnd)) add("quiet", `Send hour ${ctx.hour}:00 is inside quiet hours.`);
+    const lang = String(d.lang || d.language || "en").toLowerCase().slice(0, 2); if (/[\u3040-\u30ff\u3400-\u9fff\u0b80-\u0bff\u0600-\u06ff\u0e00-\u0e7f]/.test(text) && (lang === "en" || lang === "ms")) add("language", "Draft is in a script the donor's language setting (" + lang + ") does not use.");
+    return { ok: fails.length === 0, fails };
+  }
+  // Situations that always go to a person, whatever the journey level. Returns {code, reason} or null.
+  function alwaysHuman(item, ctx) {
+    const st = ctx.state, d = ctx.donor || {}, P = ctx.P || POLICY(), A = autoCfg(P), now = ctx.now || Date.now(), v = item.vars || {}, text = ctx.draft ? ctx.draft.subject + " " + ctx.draft.body : "";
+    const tags = (d.tags || []).map(t => String(t).toLowerCase()); if (tags.some(t => /complain|legal|dispute/.test(t))) return { code: "complaint", reason: "Donor is tagged as a complaint or legal matter." };
+    if (tags.some(t => /angry|upset|escalat/.test(t))) return { code: "angry", reason: "Donor is tagged as upset." };
+    if (tags.some(t => /bereave|memorial|sensitive|hardship|grief/.test(t))) return { code: "sensitive", reason: "Donor is tagged as a sensitive situation." };
+    const mine = (st.gifts || []).filter(x => x.donor === d.id); const memo = mine.find(x => SENSITIVE_RE.test(String(x.note || x.memo || x.dedication || "")) || x.inMemoryOf); if (memo) return { code: "sensitive", reason: "A gift came with a memorial or sensitive note." };
+    const recent = (arr, f) => (arr || []).filter(x => x.donor === d.id && now - (x.t || x.at || 0) < 60 * DAY && f(x));
+    const note = recent(st.notes, n => replyClass(n.text || n.body)); if (note.length) { const c = replyClass(note[0].text || note[0].body); return { code: c, reason: "A recent note records " + REASONS[c].toLowerCase() + "." }; }
+    const call = recent(st.calls, c => (c.sentiment && (c.sentiment.label === "negative" || c.sentiment.score < 0)) || c.sentiment === "negative" || replyClass(c.summary || c.text)); if (call.length) return { code: "angry", reason: "A recent call was negative or unhappy." };
+    const inbox = recent(st.inbox, m => replyClass(m.text || m.body || m.snippet)); if (inbox.length) { const c = replyClass(inbox[0].text || inbox[0].body || inbox[0].snippet); return { code: c, reason: "A recent message reads as " + REASONS[c].toLowerCase() + "." }; }
+    const thr = A.humanGift != null ? A.humanGift : localeOf(st).tier.major[0]; if (!item.transactional && (+v.amount >= thr) && /^(thanks24|update7)$/.test(item.rule)) return { code: "gift", reason: `Gift of ${v.amount} is at or over the ${thr} personal-attention threshold.` };
+    const own = (staffText(st) + " " + String((ctx.template || {}).subject || "") + " " + String((ctx.template || {}).body || "")).toLowerCase(); if (CLAIM_RE.test(text) && !own.includes((text.match(CLAIM_RE) || [""])[0].toLowerCase())) return { code: "legal", reason: "Draft makes a legal, tax or medical claim." };
+    if (!item.transactional && !mine.length && !(st.outbox || []).some(m => m.donor === d.id && m.status === "sent")) return { code: "cold", reason: "First contact with someone who has never given or heard from us." };
+    return null;
+  }
+  const ledgerAdd = (state, now, kind, code, what) => { state.ledger = (state.ledger || []); state.ledger.push({ t: now, kind, code: code || "other", what: String(what || "").slice(0, 80) }); if (state.ledger.length > 3000) state.ledger.splice(0, state.ledger.length - 3000); };
+  function autonomyStats(state, now, days) {
+    days = days || 30; const rows = (state.ledger || []).filter(x => now - x.t < days * DAY), by = {}; let auto = 0, human = 0;
+    rows.forEach(x => { if (x.kind === "auto") auto++; else { human++; by[x.code] = (by[x.code] || 0) + 1; } });
+    const total = auto + human; return { auto, human, total, rate: total ? auto / total : null, byReason: by, days, status: total >= 10 ? rate(total ? auto / total : null, 0.9, 0.6, true) : "none" };
+  }
+  function auditHealth(state, now) {
+    const P = Object.assign(POLICY(), state.policy || {}), A = autoCfg(P), all = state.auditQ || [], pend = all.filter(a => a.status === "pending"), done = all.filter(a => (a.status === "pass" || a.status === "fail") && (a.reviewedAt || 0) >= (A.clearedAt || 0));
+    const n = done.length, pass = done.filter(a => a.status === "pass").length, r = n ? pass / n : null, ready = n >= A.minReviews;
+    return { n, pass, fail: n - pass, rate: r, ready, pending: pend.length, floor: A.floor, status: ready ? (r >= A.good ? "good" : r >= A.floor ? "warn" : "bad") : "none", downshift: A.downshift || null };
+  }
+  // Called after every audit review and every night: if enough reviews are in and the pass rate is under the floor, journeys fall back to Suggest.
+  function autonomyCheck(state, now) {
+    state.policy = state.policy || {}; const h = auditHealth(state, now), A = autoCfg(state.policy);
+    if (h.ready && h.rate < A.floor && !A.downshift) { state.policy.autonomy = Object.assign({}, state.policy.autonomy || {}, { downshift: { t: now, rate: h.rate, n: h.n } }); return { changed: true, health: h }; }
+    return { changed: false, health: h };
+  }
+  const clearDownshift = (state, now) => { state.policy = state.policy || {}; state.policy.autonomy = Object.assign({}, state.policy.autonomy || {}, { downshift: null, clearedAt: now }); return state; };
+  function auditReview(state, id, verdict, by, note, now) {
+    const a = (state.auditQ || []).find(x => x.id === id); if (!a || a.status !== "pending") return null; if (verdict !== "pass" && verdict !== "fail") return null;
+    a.status = verdict; a.by = by; a.note = String(note || "").slice(0, 200); a.reviewedAt = now; return Object.assign({ item: a }, autonomyCheck(state, now));
+  }
+  // Take the plan from autopilotRun and, in Autonomous mode, put each would-be send through: optional AI rewrite -> always-human -> verifier -> send or exception.
+  // opts.rewrites = { [item.key]: {subject, body} } holds AI-written drafts made earlier (the server makes them; the demo uses none).
+  function autonomousProcess(state, run, now, opts) {
+    opts = opts || {}; const P = Object.assign(POLICY(), state.policy || {}); P.g = Object.assign(POLICY().g, (state.policy || {}).g || {}); const A = autoCfg(P), out = { auto: 0, human: 0, audited: 0, moved: [], tasks: null, calendar: [] };
+    state.policy = state.policy || {}; autonomyCheck(state, now); state.auditQ = state.auditQ || [];
+    const codeOf = txt => /High-value/.test(txt) ? "major" : /confiden/.test(txt) ? "confidence" : "other";
+    run.exceptions.forEach(e => { if (!e.code) e.code = codeOf(e.reason || ""); });
+    if (!isAutonomous(P)) return out;
+    run.suggested.forEach(s => { ledgerAdd(state, now, "human", (A.downshift && !A.downshift.cleared) ? "downshift" : "suggest", s.rule); out.human++; });
+    run.exceptions.forEach(e => { ledgerAdd(state, now, "human", e.code, e.rule); out.human++; });
+    const keep = [];
+    run.sent.forEach(i => {
+      const d = state.donors.find(z => z.id === i.donor) || {}, r = AUTO_RULES.find(z => z.id === i.rule), tpl = (state.templates && state.templates[i.rule]) || (i.rule === "thanks24" ? thankTemplate(state, i.vars) : r) || {};
+      let draft = msgFor(state, i.rule, i.vars), ai = false; if (opts.rewrites && opts.rewrites[i.key]) { draft = { subject: String(opts.rewrites[i.key].subject || ""), body: String(opts.rewrites[i.key].body || "") }; ai = true; } else if (opts.rewrite) { const w = opts.rewrite(draft, { item: i, donor: d, state }); if (w) { draft = w; ai = true; } }
+      const ctx = { state, P, donor: d, vars: i.vars, rule: i.rule, to: i.to, transactional: i.transactional, hour: i.hour, template: tpl, now, draft };
+      const ah = alwaysHuman(i, ctx); if (ah) { run.exceptions.push(Object.assign({}, i, { reason: "Always a person: " + ah.reason, code: ah.code })); ledgerAdd(state, now, "human", ah.code, i.rule); out.human++; out.moved.push({ key: i.key, code: ah.code }); return; }
+      const vr = verifyDraft(draft, ctx); if (!vr.ok) { run.exceptions.push(Object.assign({}, i, { reason: "Accuracy check failed: " + vr.fails.map(f => f.msg).join(" "), code: "verifier", fails: vr.fails, aiDraft: ai ? draft : undefined })); ledgerAdd(state, now, "human", "verifier", i.rule); out.human++; out.moved.push({ key: i.key, code: "verifier" }); return; }
+      i.draft = draft; i.ai = ai; keep.push(i); if (!i.transactional) { ledgerAdd(state, now, "auto", "send", i.rule); out.auto++; }
+      if (h01("audit:" + i.key) < A.sample) { state.auditQ.push({ id: "a" + h01("id:" + i.key).toString(36).slice(2, 8) + (state.auditQ.length + 1), key: i.key, donor: i.donor, rule: i.rule, subject: draft.subject, body: draft.body, ai, t: now, status: "pending" }); out.audited++; }
+    });
+    run.sent = keep; if (state.auditQ.length > 1000) state.auditQ = state.auditQ.filter(a => a.status === "pending").concat(state.auditQ.filter(a => a.status !== "pending").slice(-800));
+    if (A.tasks) out.tasks = triageTasks(state, now); if (A.calendar) out.calendar = calendarDrafts(state, now);
+    return out;
+  }
+  const TRIAGE = [
+    { re: /\b(thank|stewardship|acknowledg\w*|receipt|welcome)\b/i, who: "fundraiser", prio: "normal" }, { re: /\b(call|phone|visit|meet|lunch|coffee)\b/i, who: "fundraiser", prio: "normal" },
+    { re: /\b(import|export|csv|duplicate|merge|data|consent|unsubscribe|erase|delete my|pdpa|privacy)\b/i, who: "admin", prio: "high" }, { re: /\b(event|volunteer|team|schedule|rota|roster|pickup|drop[- ]?off)\b/i, who: "coordinator", prio: "normal" },
+    { re: /\b(report|board|summary|update|newsletter)\b/i, who: "fundraiser", prio: "low" } ];
+  // Routine tasks get a priority and an owner from plain rules. Anything sensitive is left for a person and says so.
+  function triageTasks(state, now) {
+    const res = { auto: 0, human: 0 }; (state.tasks || []).forEach(t => { if (t.done || t.triaged) return; const text = (t.title || "") + " " + (t.notes || "");
+      const sens = replyClass(text); if (sens) { t.triaged = { t: now, by: "auto", needsPerson: true, code: sens }; t.prio = "high"; ledgerAdd(state, now, "human", "task", "task"); res.human++; return; }
+      const m = TRIAGE.find(x => x.re.test(text)) || { who: "fundraiser", prio: "normal" }; const overdue = t.due && t.due < now;
+      t.prio = overdue ? "high" : (t.prio || m.prio); if (!t.assignee || t.assignee === "unassigned") t.assignee = m.who; t.triaged = { t: now, by: "auto", needsPerson: false }; ledgerAdd(state, now, "auto", "task", "task"); res.auto++; });
+    return res;
+  }
+  // Draft campaigns for festivals inside their planning window. A draft never starts by itself: starting one is a human click.
+  function calendarDrafts(state, now) {
+    const loc = (state.settings && state.settings.locale) || state.locale || "my", cal = (state.settings && state.settings.calendar) || FESTIVALS[loc] || [], made = []; state.campaigns = state.campaigns || [];
+    cal.forEach(f => { const end = new Date(f.date + "T12:00:00Z").getTime(), start = end - (f.lead || 14) * DAY; if (!isFinite(end) || now > end || now < start - 14 * DAY) return; if (state.campaigns.some(c => c.festival === f.id && Math.abs((c.end || 0) - end) < DAY)) return;
+      const c = { id: "c-" + f.id + "-" + f.date, name: f.name.replace(" (approximate)", "") + " appeal (draft)", festival: f.id, type: "appeal", goal: 0, start, end, segment: "active", page: "giving-day", desc: "Drafted automatically from the campaign calendar. A person edits the story and goal, then starts it.", draft: true, auto: true };
+      state.campaigns.push(c); made.push(c.id); ledgerAdd(state, now, "auto", "calendar", f.id); });
+    return made;
+  }
+  return { policyLevel, AUTONOMY_DEFAULTS, autoCfg, isAutonomous, REASONS, replyClass, verifyDraft, alwaysHuman, ledgerAdd, autonomyStats, auditHealth, autonomyCheck, clearDownshift, auditReview, autonomousProcess, triageTasks, calendarDrafts, POLICY, AUTO_RULES, inHoldout, health, autopilotRun, applyRun, msgFor, digest, warmProspects, prospectScore, prospectDraft, PROSPECT_CATS, SOURCES, simAutopilot, ASSUME, LLM, estTokens, redact, restore, buckets, draftPrompt, mockDraft, DRAFT_SCHEMA, SUMMARY_SCHEMA, summaryPrompt, cleanSummary, mockSummary, llmUsage, llmCheck, llmCost, extractInbox, analyzeCall, callSentiment, dueFrom, applySignal, SIGNALS, seedTeams, teamStats, teamLink, ROLES, can, MOTIVES, PERSONAS, EXPERIMENTS, LADDERS, CONTROL, JOURNEYS, CAP, rngFrom, gamma, beta, median, quantile, context, personaOf, newPost, chooseArms, ingest, mergePost, lift, bestArms, copyFor,
            bgnbdFit, bgnbdLL, bgnbdPredict, simBGNBD, donorStats, askAmount, scoreDonor, nextBestActions, brief, planMessages, seedCRM, trueResponse, render, DAY, REPORTS, reportBuild, reportText, reportCSV, PROVIDERS, TASK_TIER, hostOk, llmProviderClean, llmProviderOf, llmModelFor, llmTierUsage, llmCostTiers, llmNotice, CSV_FIELDS, csvGuess, csvMap, LOCALES, localeOf, FESTIVALS, THANKS, thanksCfg, thankTier, thankTemplate, thankPreview, STATUS, rate, TILE_SIZES, publicCampaign };
 });

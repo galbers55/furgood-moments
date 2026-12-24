@@ -77,6 +77,14 @@ Rule: if a role cannot act on something, it is not shown. No greyed-out buttons,
 
 When the layer is off, no AI control is shown to anyone. The server enforces the same (`/v1/llm` settings need `settings`; draft needs `approve`; summarize needs `tasks`).
 
+## Autonomy mode (stage 11)
+| Control | admin | fundraiser | coordinator | viewer |
+|---|:-:|:-:|:-:|:-:|
+| Guided/Autonomous switch, thresholds, clear a downshift | yes | hidden | hidden | hidden |
+| Audit queue (Pass/Fail), check a draft, Autonomy and Audit tiles | yes | yes | hidden | hidden |
+
+The server enforces the same: settings need `settings`; the audit queue, verify and the tiles' data need `approve`.
+
 ## Demo note
 The role picker in the header is for demonstration. In production sign-in sets the role and the server enforces it.
 

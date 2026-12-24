@@ -1,576 +1,714 @@
 {
- "openapi": "3.0.3",
- "info": {
-  "title": "Fur Good Moments server API",
-  "version": "0.10.0",
-  "description": "The small JSON API in server/server.mjs. Roles and permissions come from fg-core.js (ROLES). Tokens: FG_TOKENS and FG_ADMIN_TOKEN. Everything that sends a message is simulated in this project."
- },
- "servers": [
-  {
-   "url": "https://your-server.example"
-  }
- ],
- "components": {
-  "securitySchemes": {
-   "bearer": {
-    "type": "http",
-    "scheme": "bearer"
-   }
-  }
- },
- "paths": {
-  "/v1/donors": {
-   "get": {
-    "summary": "List donors",
-    "description": "Fields are removed by role: email needs pii; segment, totals and gifts need money.",
-    "x-permission": "view",
-    "responses": {
-     "200": {
-      "description": "OK"
-     },
-     "401": {
-      "description": "Token missing or wrong"
-     },
-     "403": {
-      "description": "The role lacks the permission"
-     }
-    },
-    "security": [
-     {
-      "bearer": []
-     }
-    ]
-   }
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Fur Good Moments server API",
+    "version": "0.10.0",
+    "description": "The small JSON API in server/server.mjs. Roles and permissions come from fg-core.js (ROLES). Tokens: FG_TOKENS and FG_ADMIN_TOKEN. Everything that sends a message is simulated in this project."
   },
-  "/v1/donors/{id}": {
-   "get": {
-    "summary": "One donor record",
-    "description": "",
-    "x-permission": "view",
-    "responses": {
-     "200": {
-      "description": "OK"
-     },
-     "401": {
-      "description": "Token missing or wrong"
-     },
-     "403": {
-      "description": "The role lacks the permission"
-     }
-    },
-    "security": [
-     {
-      "bearer": []
-     }
-    ]
-   }
-  },
-  "/v1/gifts": {
-   "post": {
-    "summary": "Record a widget gift (simulated, public, rate limited)",
-    "description": "Demo path for the widget. No money moves. Real gifts arrive through the signed webhook.",
-    "x-permission": "public",
-    "responses": {
-     "200": {
-      "description": "Created"
-     }
-    },
-    "security": [],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "properties": {
-         "email": {
-          "type": "string"
-         },
-         "amount": {
-          "type": "number"
-         },
-         "kind": {
-          "enum": [
-           "one-time",
-           "monthly"
-          ]
-         },
-         "pet": {
-          "type": "string"
-         },
-         "consentEmail": {
-          "type": "boolean"
-         }
-        }
-       }
-      }
-     }
+  "servers": [
+    {
+      "url": "https://your-server.example"
     }
-   }
-  },
-  "/v1/tasks": {
-   "get": {
-    "summary": "List tasks",
-    "description": "",
-    "x-permission": "view",
-    "responses": {
-     "200": {
-      "description": "OK"
-     },
-     "401": {
-      "description": "Token missing or wrong"
-     },
-     "403": {
-      "description": "The role lacks the permission"
-     }
-    },
-    "security": [
-     {
-      "bearer": []
-     }
-    ]
-   },
-   "post": {
-    "summary": "Create a task",
-    "description": "",
-    "x-permission": "tasks",
-    "responses": {
-     "200": {
-      "description": "OK"
-     },
-     "401": {
-      "description": "Token missing or wrong"
-     },
-     "403": {
-      "description": "The role lacks the permission"
-     }
-    },
-    "security": [
-     {
-      "bearer": []
-     }
-    ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "properties": {
-         "title": {
-          "type": "string"
-         },
-         "donor": {
-          "type": "string"
-         },
-         "due": {
-          "type": "number"
-         },
-         "assignee": {
-          "type": "string"
-         }
-        }
-       }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer"
       }
-     }
     }
-   }
   },
-  "/v1/outbox": {
-   "get": {
-    "summary": "Messages queued or sent (simulated)",
-    "description": "",
-    "x-permission": "approve",
-    "responses": {
-     "200": {
-      "description": "OK"
-     },
-     "401": {
-      "description": "Token missing or wrong"
-     },
-     "403": {
-      "description": "The role lacks the permission"
-     }
-    },
-    "security": [
-     {
-      "bearer": []
-     }
-    ]
-   }
-  },
-  "/v1/audit": {
-   "get": {
-    "summary": "Audit log",
-    "description": "",
-    "x-permission": "audit",
-    "responses": {
-     "200": {
-      "description": "OK"
-     },
-     "401": {
-      "description": "Token missing or wrong"
-     },
-     "403": {
-      "description": "The role lacks the permission"
-     }
-    },
-    "security": [
-     {
-      "bearer": []
-     }
-    ]
-   }
-  },
-  "/v1/stats": {
-   "get": {
-    "summary": "Counts and A/B lift",
-    "description": "",
-    "x-permission": "view",
-    "responses": {
-     "200": {
-      "description": "OK"
-     },
-     "401": {
-      "description": "Token missing or wrong"
-     },
-     "403": {
-      "description": "The role lacks the permission"
-     }
-    },
-    "security": [
-     {
-      "bearer": []
-     }
-    ]
-   }
-  },
-  "/v1/autopilot": {
-   "get": {
-    "summary": "Autopilot status, policy and health",
-    "description": "",
-    "x-permission": "approve",
-    "responses": {
-     "200": {
-      "description": "OK"
-     },
-     "401": {
-      "description": "Token missing or wrong"
-     },
-     "403": {
-      "description": "The role lacks the permission"
-     }
-    },
-    "security": [
-     {
-      "bearer": []
-     }
-    ]
-   }
-  },
-  "/v1/jobs/nightly": {
-   "post": {
-    "summary": "Run the nightly job (journeys, Autopilot, retention)",
-    "description": "Call this from a scheduler such as cron once a day.",
-    "x-permission": "settings",
-    "responses": {
-     "200": {
-      "description": "OK"
-     },
-     "401": {
-      "description": "Token missing or wrong"
-     },
-     "403": {
-      "description": "The role lacks the permission"
-     }
-    },
-    "security": [
-     {
-      "bearer": []
-     }
-    ]
-   }
-  },
-  "/v1/llm": {
-   "get": {
-    "summary": "LLM settings, provider, models, usage and cost",
-    "description": "Never returns a key.",
-    "x-permission": "settings",
-    "responses": {
-     "200": {
-      "description": "OK"
-     },
-     "401": {
-      "description": "Token missing or wrong"
-     },
-     "403": {
-      "description": "The role lacks the permission"
-     }
-    },
-    "security": [
-     {
-      "bearer": []
-     }
-    ]
-   }
-  },
-  "/v1/llm/settings": {
-   "post": {
-    "summary": "Change LLM settings (provider, model tiers, caps, on/off)",
-    "description": "",
-    "x-permission": "settings",
-    "responses": {
-     "200": {
-      "description": "OK"
-     },
-     "401": {
-      "description": "Token missing or wrong"
-     },
-     "403": {
-      "description": "The role lacks the permission"
-     }
-    },
-    "security": [
-     {
-      "bearer": []
-     }
-    ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "properties": {
-         "enabled": {
-          "type": "boolean"
-         },
-         "acknowledged": {
-          "type": "boolean"
-         },
-         "provider": {
-          "enum": [
-           "anthropic",
-           "openai",
-           "deepseek",
-           "custom"
-          ]
-         },
-         "baseUrl": {
-          "type": "string"
-         },
-         "cheapModel": {
-          "type": "string"
-         },
-         "strongModel": {
-          "type": "string"
-         },
-         "priceCheap": {
-          "type": "array",
-          "items": {
-           "type": "number"
+  "paths": {
+    "/v1/donors": {
+      "get": {
+        "summary": "List donors",
+        "description": "Fields are removed by role: email needs pii; segment, totals and gifts need money.",
+        "x-permission": "view",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Token missing or wrong"
+          },
+          "403": {
+            "description": "The role lacks the permission"
           }
-         },
-         "priceStrong": {
-          "type": "array",
-          "items": {
-           "type": "number"
+        },
+        "security": [
+          {
+            "bearer": []
           }
-         },
-         "perCallTokens": {
-          "type": "number"
-         },
-         "monthlyTokens": {
-          "type": "number"
-         },
-         "maxOut": {
-          "type": "number"
-         }
-        }
-       }
+        ]
       }
-     }
-    }
-   }
-  },
-  "/v1/llm/draft": {
-   "post": {
-    "summary": "Draft a thank-you or appeal for one donor (a person approves)",
-    "description": "",
-    "x-permission": "approve",
-    "responses": {
-     "200": {
-      "description": "OK"
-     },
-     "401": {
-      "description": "Token missing or wrong"
-     },
-     "403": {
-      "description": "The role lacks the permission"
-     }
     },
-    "security": [
-     {
-      "bearer": []
-     }
-    ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "properties": {
-         "donor": {
-          "type": "string"
-         },
-         "kind": {
-          "enum": [
-           "thanks",
-           "appeal"
-          ]
-         },
-         "campaign": {
-          "type": "string"
-         }
-        }
-       }
+    "/v1/donors/{id}": {
+      "get": {
+        "summary": "One donor record",
+        "description": "",
+        "x-permission": "view",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Token missing or wrong"
+          },
+          "403": {
+            "description": "The role lacks the permission"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
       }
-     }
-    }
-   }
-  },
-  "/v1/llm/summarize": {
-   "post": {
-    "summary": "Summarize a pasted email, meeting or call (text is redacted first)",
-    "description": "",
-    "x-permission": "tasks",
-    "responses": {
-     "200": {
-      "description": "OK"
-     },
-     "401": {
-      "description": "Token missing or wrong"
-     },
-     "403": {
-      "description": "The role lacks the permission"
-     }
     },
-    "security": [
-     {
-      "bearer": []
-     }
-    ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "properties": {
-         "text": {
-          "type": "string"
-         },
-         "kind": {
-          "enum": [
-           "email",
-           "meeting",
-           "call"
-          ]
-         }
+    "/v1/gifts": {
+      "post": {
+        "summary": "Record a widget gift (simulated, public, rate limited)",
+        "description": "Demo path for the widget. No money moves. Real gifts arrive through the signed webhook.",
+        "x-permission": "public",
+        "responses": {
+          "200": {
+            "description": "Created"
+          }
+        },
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string"
+                  },
+                  "amount": {
+                    "type": "number"
+                  },
+                  "kind": {
+                    "enum": [
+                      "one-time",
+                      "monthly"
+                    ]
+                  },
+                  "pet": {
+                    "type": "string"
+                  },
+                  "consentEmail": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
         }
-       }
       }
-     }
-    }
-   }
-  },
-  "/v1/webhooks/{source}": {
-   "post": {
-    "summary": "Inbound event from a payment gateway or another system",
-    "description": "Signed with HMAC-SHA256 of '<timestamp>.<raw body>' using FG_WEBHOOK_SECRET. Headers: x-fg-timestamp (seconds, within 5 minutes) and x-fg-signature ('sha256=<hex>'). Idempotent by event id. Consent is taken only from an explicit true or false.",
-    "x-permission": "signature",
-    "security": [],
-    "parameters": [
-     {
-      "name": "source",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     }
-    ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "required": [
-         "id",
-         "type",
-         "donor"
+    },
+    "/v1/tasks": {
+      "get": {
+        "summary": "List tasks",
+        "description": "",
+        "x-permission": "view",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Token missing or wrong"
+          },
+          "403": {
+            "description": "The role lacks the permission"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "summary": "Create a task",
+        "description": "",
+        "x-permission": "tasks",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Token missing or wrong"
+          },
+          "403": {
+            "description": "The role lacks the permission"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
         ],
-        "properties": {
-         "id": {
-          "type": "string"
-         },
-         "type": {
-          "enum": [
-           "gift.created",
-           "donor.upserted"
-          ]
-         },
-         "donor": {
-          "type": "object",
-          "properties": {
-           "email": {
-            "type": "string"
-           },
-           "name": {
-            "type": "string"
-           },
-           "consent_email": {
-            "type": "boolean"
-           }
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "donor": {
+                    "type": "string"
+                  },
+                  "due": {
+                    "type": "number"
+                  },
+                  "assignee": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
           }
-         },
-         "amount": {
-          "type": "number"
-         },
-         "currency": {
-          "type": "string",
-          "minLength": 3,
-          "maxLength": 3
-         },
-         "campaign": {
-          "type": "string"
-         },
-         "t": {
-          "type": "number",
-          "description": "Unix seconds or milliseconds; never later than now"
-         }
         }
-       }
       }
-     }
     },
-    "responses": {
-     "200": {
-      "description": "Accepted, or a duplicate"
-     },
-     "400": {
-      "description": "Invalid event"
-     },
-     "401": {
-      "description": "Bad signature or timestamp"
-     },
-     "503": {
-      "description": "FG_WEBHOOK_SECRET is not set"
-     }
+    "/v1/outbox": {
+      "get": {
+        "summary": "Messages queued or sent (simulated)",
+        "description": "",
+        "x-permission": "approve",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Token missing or wrong"
+          },
+          "403": {
+            "description": "The role lacks the permission"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/audit": {
+      "get": {
+        "summary": "Audit log",
+        "description": "",
+        "x-permission": "audit",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Token missing or wrong"
+          },
+          "403": {
+            "description": "The role lacks the permission"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/stats": {
+      "get": {
+        "summary": "Counts and A/B lift",
+        "description": "",
+        "x-permission": "view",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Token missing or wrong"
+          },
+          "403": {
+            "description": "The role lacks the permission"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/autopilot": {
+      "get": {
+        "summary": "Autopilot status, policy and health",
+        "description": "",
+        "x-permission": "approve",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Token missing or wrong"
+          },
+          "403": {
+            "description": "The role lacks the permission"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/jobs/nightly": {
+      "post": {
+        "summary": "Run the nightly job (journeys, Autopilot, retention)",
+        "description": "Call this from a scheduler such as cron once a day.",
+        "x-permission": "settings",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Token missing or wrong"
+          },
+          "403": {
+            "description": "The role lacks the permission"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/llm": {
+      "get": {
+        "summary": "LLM settings, provider, models, usage and cost",
+        "description": "Never returns a key.",
+        "x-permission": "settings",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Token missing or wrong"
+          },
+          "403": {
+            "description": "The role lacks the permission"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/llm/settings": {
+      "post": {
+        "summary": "Change LLM settings (provider, model tiers, caps, on/off)",
+        "description": "",
+        "x-permission": "settings",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Token missing or wrong"
+          },
+          "403": {
+            "description": "The role lacks the permission"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "acknowledged": {
+                    "type": "boolean"
+                  },
+                  "provider": {
+                    "enum": [
+                      "anthropic",
+                      "openai",
+                      "deepseek",
+                      "custom"
+                    ]
+                  },
+                  "baseUrl": {
+                    "type": "string"
+                  },
+                  "cheapModel": {
+                    "type": "string"
+                  },
+                  "strongModel": {
+                    "type": "string"
+                  },
+                  "priceCheap": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    }
+                  },
+                  "priceStrong": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    }
+                  },
+                  "perCallTokens": {
+                    "type": "number"
+                  },
+                  "monthlyTokens": {
+                    "type": "number"
+                  },
+                  "maxOut": {
+                    "type": "number"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/llm/draft": {
+      "post": {
+        "summary": "Draft a thank-you or appeal for one donor (a person approves)",
+        "description": "",
+        "x-permission": "approve",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Token missing or wrong"
+          },
+          "403": {
+            "description": "The role lacks the permission"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "donor": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "enum": [
+                      "thanks",
+                      "appeal"
+                    ]
+                  },
+                  "campaign": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/llm/summarize": {
+      "post": {
+        "summary": "Summarize a pasted email, meeting or call (text is redacted first)",
+        "description": "",
+        "x-permission": "tasks",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Token missing or wrong"
+          },
+          "403": {
+            "description": "The role lacks the permission"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "enum": [
+                      "email",
+                      "meeting",
+                      "call"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/webhooks/{source}": {
+      "post": {
+        "summary": "Inbound event from a payment gateway or another system",
+        "description": "Signed with HMAC-SHA256 of '<timestamp>.<raw body>' using FG_WEBHOOK_SECRET. Headers: x-fg-timestamp (seconds, within 5 minutes) and x-fg-signature ('sha256=<hex>'). Idempotent by event id. Consent is taken only from an explicit true or false.",
+        "x-permission": "signature",
+        "security": [],
+        "parameters": [
+          {
+            "name": "source",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "id",
+                  "type",
+                  "donor"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "enum": [
+                      "gift.created",
+                      "donor.upserted"
+                    ]
+                  },
+                  "donor": {
+                    "type": "object",
+                    "properties": {
+                      "email": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "consent_email": {
+                        "type": "boolean"
+                      }
+                    }
+                  },
+                  "amount": {
+                    "type": "number"
+                  },
+                  "currency": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 3
+                  },
+                  "campaign": {
+                    "type": "string"
+                  },
+                  "t": {
+                    "type": "number",
+                    "description": "Unix seconds or milliseconds; never later than now"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Accepted, or a duplicate"
+          },
+          "400": {
+            "description": "Invalid event"
+          },
+          "401": {
+            "description": "Bad signature or timestamp"
+          },
+          "503": {
+            "description": "FG_WEBHOOK_SECRET is not set"
+          }
+        }
+      }
+    },
+    "/v1/autonomy": {
+      "get": {
+        "summary": "Autonomy mode, thresholds, autonomy rate and audit health",
+        "description": "",
+        "x-permission": "approve",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Token missing or wrong"
+          },
+          "403": {
+            "description": "The role lacks the permission"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/autonomy/settings": {
+      "post": {
+        "summary": "Set Guided or Autonomous and the autonomy thresholds",
+        "description": "",
+        "x-permission": "settings",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Token missing or wrong"
+          },
+          "403": {
+            "description": "The role lacks the permission"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/autonomy/clear": {
+      "post": {
+        "summary": "Clear a downshift and restart the audit pass rate",
+        "description": "",
+        "x-permission": "settings",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Token missing or wrong"
+          },
+          "403": {
+            "description": "The role lacks the permission"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/autonomy/verify": {
+      "post": {
+        "summary": "Run the accuracy check on a draft for a donor",
+        "description": "",
+        "x-permission": "approve",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Token missing or wrong"
+          },
+          "403": {
+            "description": "The role lacks the permission"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/audit-queue": {
+      "get": {
+        "summary": "Sent messages waiting for a sampled audit",
+        "description": "",
+        "x-permission": "approve",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Token missing or wrong"
+          },
+          "403": {
+            "description": "The role lacks the permission"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/audit-queue/{id}": {
+      "post": {
+        "summary": "Mark an audited message pass or fail",
+        "description": "",
+        "x-permission": "approve",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Token missing or wrong"
+          },
+          "403": {
+            "description": "The role lacks the permission"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
     }
-   }
   }
- }
 }
