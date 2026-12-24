@@ -174,20 +174,20 @@
     const acts = []; donors.forEach(d => { if (d.deleted) return; const s = scoreDonor(d, gifts, model, now), st = s.st;
       const consent = d.consent && d.consent.email, name = d.name || "friend";
       if (st.last && now - st.last < 2 * DAY && !d.thanked) acts.push({ donor: d.id, kind: "thank", why: `First gift ${Math.round((now - st.last) / 3600000)}h ago: thank within 48h (strongest lever for a second gift).`, value: 100 + st.total, consent });
-      if (s.seg === "at-risk" && st.total >= 25) acts.push({ donor: d.id, kind: "personal-note", why: `Gave $${Math.round(st.total)} total, ${Math.round(st.recencyDays)} days quiet, P(still engaged) ${(s.palive * 100).toFixed(0)}%. A personal note beats a mass email.`, value: 60 + st.total / 5, consent });
+      if (s.seg === "at-risk" && st.total >= 25) acts.push({ donor: d.id, kind: "personal-note", why: `Gave ${cs()}${Math.round(st.total)} total, ${Math.round(st.recencyDays)} days quiet, P(still engaged) ${(s.palive * 100).toFixed(0)}%. A personal note beats a mass email.`, value: 60 + st.total / 5, consent });
       if (s.seg === "monthly-at-risk") acts.push({ donor: d.id, kind: "save-monthly", why: "Monthly sponsor with no recent activity: send an impact update.", value: 70, consent });
-      if (s.seg === "active" && !st.monthly && st.n >= 2) acts.push({ donor: d.id, kind: "monthly-ask", why: `${st.n} gifts so far, no monthly gift yet. Suggest $${Math.max(3, Math.min(10, Math.round(s.ask)))}/month.`, value: 40 + s.ev * 10, consent });
+      if (s.seg === "active" && !st.monthly && st.n >= 2) acts.push({ donor: d.id, kind: "monthly-ask", why: `${st.n} gifts so far, no monthly gift yet. Suggest ${cs()}${Math.max(3, Math.min(10, Math.round(s.ask)))}/month.`, value: 40 + s.ev * 10, consent });
       if (s.seg === "champion") acts.push({ donor: d.id, kind: "steward", why: "Top supporter: share a rescuer update and ask for a referral.", value: 50 + st.total / 10, consent });
     });
     return acts.sort((a, b) => b.value - a.value).slice(0, max || 25); }
   // Template "brief" before reaching out. Deterministic, free, and always explains itself (cf. Salesforce Donor Engagement Agent, Bloomerang Recommendations).
   function brief(d, gifts, model, now) { const s = scoreDonor(d, gifts, model, now), st = s.st, pets = [...new Set(st.gifts.map(g => g.pet))];
     const when = t => new Date(t).toISOString().slice(0, 10);
-    return [`${d.name || "Supporter"} · ${s.seg}${st.monthly ? ` · $${st.monthly}/mo` : ""}`,
-      st.n ? `${st.n} gift${st.n > 1 ? "s" : ""}, $${Math.round(st.total)} total, first ${when(st.first)}, last ${when(st.last)}.` : "No gifts yet.",
+    return [`${d.name || "Supporter"} · ${s.seg}${st.monthly ? ` · ${cs()}${st.monthly}/mo` : ""}`,
+      st.n ? `${st.n} gift${st.n > 1 ? "s" : ""}, ${cs()}${Math.round(st.total)} total, first ${when(st.first)}, last ${when(st.last)}.` : "No gifts yet.",
       pets.length ? `Gave to: ${pets.slice(0, 4).join(", ")}.` : "",
       st.n ? `Chance still engaged ${(s.palive * 100).toFixed(0)}%. Expected gifts in the next 90 days: ${s.expected90.toFixed(2)}.` : "",
-      `Suggested ask: $${s.ask}. ${d.motive && MOTIVES[d.motive] ? "Said they came because: " + MOTIVES[d.motive].label + "." : ""}`,
+      `Suggested ask: ${cs()}${s.ask}. ${d.motive && MOTIVES[d.motive] ? "Said they came because: " + MOTIVES[d.motive].label + "." : ""}`,
       d.consent && d.consent.email ? "Email consent on file." : "No email consent: do not email."].filter(Boolean).join("\n"); }
 
   /* ---------- 5. Journeys: automated, consent-gated, capped ---------- */
@@ -205,7 +205,8 @@
       { day: 0, id: "anniv", subject: ["{pet} was adopted a year ago today"], body: "Celebrate with a small gift for the next rescue: ${ask}." } ] },
   };
   const CAP = { perWeek: 1, quietStart: 21, quietEnd: 8 };
-  function render(tpl, v) { return String(tpl).replace(/\$?\{(\w+)\}/g, (m, k) => (m[0] === "$" ? "$" : "") + (v[k] !== undefined ? v[k] : m)); }
+  let CURSYM = "$"; const setCur = c => { CURSYM = c || "$"; }, cs = () => CURSYM + (CURSYM.length > 1 ? " " : "");
+  function render(tpl, v) { return String(tpl).replace(/\$?\{(\w+)\}/g, (m, k) => (m[0] === "$" ? cs() : "") + (v[k] !== undefined ? v[k] : m)); }
   function localHour(now, tzMin) { return new Date(now + (tzMin || 0) * 60000).getUTCHours(); }
   // Plans messages that are due. Returns {send:[...], skipped:[{donor, why}]}. Never sends: a delivery adapter does that after review.
   function planMessages(state, model, now, rng) {
@@ -322,7 +323,7 @@
       const pet = it.pet || (x.st.gifts.length ? x.st.gifts[x.st.gifts.length - 1].pet : "") || "your pet", ask = Math.max(3, Math.min(P.g.maxAsk, Math.round(x.ask)));
       const vars = Object.assign({ name: d.name || "friend", first: (d.name || "friend").split(" ")[0], pet, amount: x.st.gifts.length ? x.st.gifts[x.st.gifts.length - 1].amount : 5, ask, count: x.st.n, shelter: state.shelter || "the shelter", update: state.update || "settling in, eating well and getting lots of cuddles", team_link: "team.html", invite_link: "index.html?ref=" + d.id, year: new Date(now).getUTCFullYear(), total: Math.round(x.st.total) }, it.extra || {});
       const base = { rule: r.id, key: it.key, donor: d.id, to: d.email, why: it.why, vars, persona: persona(d), transactional: !!r.transactional };
-      if (x.st.total >= P.g.majorGift && !r.transactional) return run.exceptions.push(Object.assign(base, { reason: `High-value donor ($${Math.round(x.st.total)} given): a person should write this one.` }));
+      if (x.st.total >= P.g.majorGift && !r.transactional) return run.exceptions.push(Object.assign(base, { reason: `High-value donor (${cs()}${Math.round(x.st.total)} given): a person should write this one.` }));
       if (r.conf && x.palive < P.g.minConfidence) return run.exceptions.push(Object.assign(base, { reason: `Model confidence low (${Math.round(x.palive * 100)}% still engaged, needs ${Math.round(P.g.minConfidence * 100)}%).` }));
       if (!r.transactional && (weekMsgs[d.id] || 0) >= P.g.perDonorPerWeek) return run.deferred.push(Object.assign(base, { reason: "weekly cap per donor" }));
       if (level === "suggest" || P.kill || hl.paused) return run.suggested.push(base);
@@ -506,7 +507,7 @@
   // in Settings. Nothing about an animal's personality or a shelter's history is invented; the defaults make no specific claims.
   // Locales. Malaysia is the default for the staff CRM; "us" keeps the original US-sized defaults. Amount tiers are working assumptions to be tuned with the shelter, not measured Malaysian data.
   const LOCALES = {
-    my: { name: "Malaysia", cur: "RM", code: "MYR", tier: { major: [200, 500], generous: [50, 150] }, presets: [20, 50, 100, 200], monthly: [10, 20, 30, 50], channels: ["whatsapp", "email", "phone"], langs: { en: "English", ms: "Bahasa Malaysia", zh: "中文", ta: "தமிழ்" }, visits: false, open: "Terima kasih, {first}." },
+    my: { name: "Malaysia", cur: "RM", code: "MYR", tier: { major: [200, 500], generous: [50, 150] }, presets: [20, 50, 100, 200], monthly: [10, 20, 30, 50], channels: ["whatsapp", "email", "phone"], langs: { en: "English", ms: "Bahasa Malaysia", zh: "中文", ta: "தமிழ்" }, visits: false, open: "Terima kasih." },
     us: { name: "United States", cur: "$", code: "USD", tier: { major: [100, 250], generous: [25, 100] }, presets: [10, 25, 50, 100], monthly: [5, 10, 15, 25], channels: ["email", "phone"], langs: { en: "English" }, visits: true, open: "" } };
   const localeOf = s => LOCALES[(s && s.settings && s.settings.locale) || (s && s.locale) || "us"] || LOCALES.us;
   // Festival calendar for planning campaigns. Dates are editable in Settings. Public-holiday dates are from officeholidays.com (checked 2026-12-23); Ramadan's start is derived from Nuzul Al-Quran (17 Ramadan) and is approximate. Confirm every date against the official announcement.
@@ -537,7 +538,8 @@
         standard: { s: "Thank you from {shelter}", b: P("Hi {first},", `Thank you for your ${M} gift. It supports {pet} and the other animals in the care of {shelter}.`, sn, "With gratitude,\n" + sign) },
         generous: { s: "From all of us at {shelter}: thank you, {first}", b: P("Dear {first},", `Your ${M} gift to {pet} arrived this week. On behalf of everyone at {shelter}, thank you.${history}`, sn || "Every animal here is looked after by the staff and volunteers of {shelter}, and gifts like yours are what keep that work going.", "With gratitude,\n" + sign) },
         major: { s: "{first}, you are part of {shelter}", b: P("Dear {first},", `I am writing on behalf of everyone at {shelter} to thank you for your ${M} gift to {pet}.${history}`, sn || "Every animal here is looked after by the staff and volunteers of {shelter}. People like you are the reason that work can continue, and the reason we can plan ahead instead of only reacting.", imp, (vis ? "We would be glad to show you around, or to hear what you would like for the animals here. Reply to this email and it reaches me directly." : "We would be glad to hear what you would like for the animals here. Reply to this message and it reaches me directly."), "With real gratitude,\n" + sign) } } };
-    const t = T[style][tier], g = c.greet === "full" ? x => x.replace(/\{first\}/g, "{name}") : x => x; let b = t.b; if (op) b = b.replace(/^(Hi|Dear) [^\n]*,\n\n/, m => m + op + "\n\n"); return { subject: g(t.s), body: g(b), style, tier };
+    const t = T[style][tier], stale = vars.fresh === false, MR = M.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); if (stale) { const fx = x => x.replace(new RegExp("Your " + MR + " gift to \\{pet\\} just arrived, and it made our day\\."), "We are still smiling about your " + M + " gift to {pet}.").replace(new RegExp("Your " + MR + " gift to \\{pet\\} arrived, and I have been smiling about it since\\."), "Thank you for your " + M + " gift to {pet}. I have been smiling about it.").replace(new RegExp("Your " + MR + " gift to \\{pet\\} (?:has )?arrived(?: this week)?(?:, and I wanted)?"), m => /wanted/.test(m) ? "Thank you for your " + M + " gift to {pet}, and I wanted" : "Thank you for your " + M + " gift to {pet}").replace(new RegExp("Your " + MR + " gift to \\{pet\\} is in\\."), "Thank you for your " + M + " gift to {pet}."); t.b = fx(t.b); }
+    const g = c.greet === "full" ? x => x.replace(/\{first\}/g, "{name}") : x => x; let b = t.b; if (op) b = b.replace(/^(Hi|Dear) [^\n]*,\n\n/, m => m + op + "\n\n"); return { subject: g(t.s), body: g(b), style, tier };
   }
   // the three settings the shelter can edit, with a sample for the preview
   const thankPreview = (state, style, sample) => { const v = Object.assign({ first: "Margaret", name: "Margaret H.", pet: "Bobo", amount: 100, count: 3, total: 320, shelter: (state && state.shelter) || "Demo Shelter" }, sample || {}), t = thankTemplate(state, v, style); return { subject: render(t.subject, v), body: render(t.body, v), tier: t.tier }; };
@@ -741,7 +743,7 @@
   function personalNote(state, d, opts) {
     opts = opts || {}; const gifts = (state.gifts || []).filter(g => g.donor === d.id).sort((a, b) => a.t - b.t), last = gifts[gifts.length - 1]; if (!last) return { error: "No gift on record for this donor, so there is nothing true to thank them for yet." };
     const style = THANKS.STYLES[opts.style] ? opts.style : ({ love: "pet", count: "shelter" }[d.motive] || "personal"), total = gifts.reduce((s, g) => s + (+g.amount || 0), 0), pet = last.pet || "our animals";
-    const vars = { name: d.name || "friend", first: (d.name || "friend").split(" ")[0], pet, amount: last.amount, count: gifts.length, total: Math.round(total * 100) / 100, shelter: state.shelter || (state.settings && state.settings.shelter) || "the shelter" };
+    const vars = { name: d.name || "friend", first: (d.name || "friend").split(" ")[0], pet, amount: last.amount, count: gifts.length, total: Math.round(total * 100) / 100, shelter: state.shelter || (state.settings && state.settings.shelter) || "the shelter", fresh: (opts.now || Date.now()) - last.t < 36 * 3600000 };
     const tpl = thankTemplate(state, vars, style), subject = render(tpl.subject, vars); let paras = render(tpl.body, vars).split("\n\n"); paras.splice(Math.max(1, paras.length - 1), 0, `[Add one real update about ${pet} that you know is true, in your own words.]`);
     const body = paras.join("\n\n"), P = Object.assign(POLICY(), state.policy || {}), v = verifyDraft({ subject, body }, { state, P, donor: d, vars, rule: "manual", transactional: true, now: opts.now || Date.now(), template: tpl });
     const emailOk = !!(d.consent && d.consent.email) && !d.unsubscribed && /^[^@\s]+@[^@\s]+$/.test(d.email || "");
@@ -871,6 +873,6 @@
       state.campaigns.push(c); made.push(c.id); ledgerAdd(state, now, "auto", "calendar", f.id); });
     return made;
   }
-  return { PERMS, SENSITIVE, applyAccess, accessDefault, accessKey, userPerms, permsOfRole, roleName, inviteUser, setUserRole, setUserStatus, removeUser, setOverride, saveRole, deleteRole, signInUser, sessionAlive, tabsFor, userBy, EMAIL_RE, BUILT, DASH_METRICS: DM, DASH_PRESETS, DASH_SIZES, DASH_TYPES, widgetData, dashCSV, dashText, dashRows, isNoteTask, personalNote, completeNote, autoCloseTasks, reopenTask, policyLevel, AUTONOMY_DEFAULTS, autoCfg, isAutonomous, REASONS, replyClass, verifyDraft, alwaysHuman, ledgerAdd, autonomyStats, auditHealth, autonomyCheck, clearDownshift, auditReview, autonomousProcess, triageTasks, calendarDrafts, POLICY, AUTO_RULES, inHoldout, health, autopilotRun, applyRun, msgFor, digest, warmProspects, prospectScore, prospectDraft, PROSPECT_CATS, SOURCES, simAutopilot, ASSUME, LLM, estTokens, redact, restore, buckets, draftPrompt, mockDraft, DRAFT_SCHEMA, SUMMARY_SCHEMA, summaryPrompt, cleanSummary, mockSummary, llmUsage, llmCheck, llmCost, extractInbox, analyzeCall, callSentiment, dueFrom, applySignal, SIGNALS, seedTeams, teamStats, teamLink, ROLES, can, MOTIVES, PERSONAS, EXPERIMENTS, LADDERS, CONTROL, JOURNEYS, CAP, rngFrom, gamma, beta, median, quantile, context, personaOf, newPost, chooseArms, ingest, mergePost, lift, bestArms, copyFor,
+  return { setCur, PERMS, SENSITIVE, applyAccess, accessDefault, accessKey, userPerms, permsOfRole, roleName, inviteUser, setUserRole, setUserStatus, removeUser, setOverride, saveRole, deleteRole, signInUser, sessionAlive, tabsFor, userBy, EMAIL_RE, BUILT, DASH_METRICS: DM, DASH_PRESETS, DASH_SIZES, DASH_TYPES, widgetData, dashCSV, dashText, dashRows, isNoteTask, personalNote, completeNote, autoCloseTasks, reopenTask, policyLevel, AUTONOMY_DEFAULTS, autoCfg, isAutonomous, REASONS, replyClass, verifyDraft, alwaysHuman, ledgerAdd, autonomyStats, auditHealth, autonomyCheck, clearDownshift, auditReview, autonomousProcess, triageTasks, calendarDrafts, POLICY, AUTO_RULES, inHoldout, health, autopilotRun, applyRun, msgFor, digest, warmProspects, prospectScore, prospectDraft, PROSPECT_CATS, SOURCES, simAutopilot, ASSUME, LLM, estTokens, redact, restore, buckets, draftPrompt, mockDraft, DRAFT_SCHEMA, SUMMARY_SCHEMA, summaryPrompt, cleanSummary, mockSummary, llmUsage, llmCheck, llmCost, extractInbox, analyzeCall, callSentiment, dueFrom, applySignal, SIGNALS, seedTeams, teamStats, teamLink, ROLES, can, MOTIVES, PERSONAS, EXPERIMENTS, LADDERS, CONTROL, JOURNEYS, CAP, rngFrom, gamma, beta, median, quantile, context, personaOf, newPost, chooseArms, ingest, mergePost, lift, bestArms, copyFor,
            bgnbdFit, bgnbdLL, bgnbdPredict, simBGNBD, donorStats, askAmount, scoreDonor, nextBestActions, brief, planMessages, seedCRM, trueResponse, render, DAY, REPORTS, reportBuild, reportText, reportCSV, PROVIDERS, TASK_TIER, hostOk, llmProviderClean, llmProviderOf, llmModelFor, llmTierUsage, llmCostTiers, llmNotice, CSV_FIELDS, csvGuess, csvMap, LOCALES, localeOf, FESTIVALS, THANKS, thanksCfg, thankTier, thankTemplate, thankPreview, STATUS, rate, TILE_SIZES, publicCampaign };
 });

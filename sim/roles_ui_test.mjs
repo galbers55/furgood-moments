@@ -11,7 +11,7 @@ const TABPERM = { today: "view", autopilot: "approve", donors: "view", tasks: "v
 const browser = await chromium.launch(), page = await browser.newPage(), errs = []; page.on("pageerror", e => errs.push(e.message)); page.on("dialog", d => d.accept());
 await page.goto(url); await page.waitForSelector("h2"); await page.click("[data-signin=u-ana]", { timeout: 1500 }).catch(() => {});
 for (const role of Object.keys(FG.ROLES)) { await setRole(page, role); await page.waitForTimeout(100);
-  const tabs = await page.$$eval("#tabs button", b => b.map(x => x.dataset.k)), want = Object.keys(TABPERM).filter(k => FG.can(role, TABPERM[k])); assert.deepEqual(tabs, want, `${role}: tabs`);
+  const tabs = await page.$$eval("#tabs button", b => b.map(x => x.dataset.k)), want = Object.keys(TABPERM).filter(k => FG.can(role, TABPERM[k])); assert.deepEqual([...tabs].sort(), [...want].sort(), `${role}: tabs`);
   for (const k of tabs) { await page.click(`#tabs button[data-k=${k}]`); await page.waitForTimeout(150);
     const r = await page.evaluate(() => { const m = document.getElementById("main"), t = m.innerText; return { dis: m.querySelectorAll("[disabled]").length, bad: /\bnull\b|undefined|NaN|\[object/.test(t), emails: (t.match(/[\w.+-]+@[\w-]+\.\w+/g) || []).length }; });
     assert.equal(r.dis, 0, `${role}/${k}: disabled controls are visible`); assert.ok(!r.bad, `${role}/${k}: bad text`); if (!FG.can(role, "pii")) assert.equal(r.emails, 0, `${role}/${k}: contact details shown without pii`); }

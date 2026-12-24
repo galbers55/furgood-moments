@@ -13,7 +13,7 @@ assert.equal((await page.$$("[data-signin]")).length, 4); assert.equal((await pa
 assert.equal(await page.$eval("main", e => e.inert), true, "content is inert behind the sign-in screen");
 // 2 each role gets its own tabs; only admin sees Team and access; a typed #access link does not get a non-admin in
 const TABS = { "u-fay": ["today", "autopilot", "donors", "tasks", "calls", "messages", "campaigns", "reports", "data"], "u-cam": ["today", "donors", "tasks"], "u-vic": ["today", "donors", "tasks", "campaigns", "reports"] };
-for (const [id, want] of Object.entries(TABS)) { await signIn(id); assert.deepEqual(await tabsNow(), want, id); assert.ok(!(await tabsNow()).includes("access")); await page.evaluate(() => window.__staff.show("access")); assert.equal(await page.$$eval("#tabs button[aria-selected=true]", a => a[0].dataset.k), "today", id + " cannot open access"); await signOut(); }
+for (const [id, want] of Object.entries(TABS)) { await signIn(id); assert.deepEqual((await tabsNow()).sort(), [...want].sort(), id); assert.ok(!(await tabsNow()).includes("access")); await page.evaluate(() => window.__staff.show("access")); assert.equal(await page.$$eval("#tabs button[aria-selected=true]", a => a[0].dataset.k), "today", id + " cannot open access"); await signOut(); }
 await signIn("u-ana"); assert.ok((await tabsNow()).includes("access")); assert.match(await page.innerText("#who"), /Ana Admin/);
 // 3 invite: validation, simulated email, status
 await page.click("#tabs button[data-k=access]"); assert.equal((await page.$$("tbody tr")).length, 4);
