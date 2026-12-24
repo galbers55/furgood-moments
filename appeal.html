@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Appeal page – Fur Good Moments (demo, no real payments)</title>
+<meta name="description" content="Public appeal page that every campaign in the staff CRM can produce: goal thermometer, share links, simulated gift. Demo only.">
+<style>
+ :root{--ink:#1d2433;--muted:#5b6475;--line:#e8eaee;--bg:#faf7f3;--accent:#e8590c;--accent-d:#c94a07;--soft:#fff1e6;--good:#1b7a34}
+ *{box-sizing:border-box} body{margin:0;font:16px/1.55 ui-rounded,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+ :focus-visible{outline:3px solid #74c0fc;outline-offset:2px}
+ .wrap{max-width:720px;margin:0 auto;padding:18px 16px 56px} .demo{background:#f1f9ff;border-left:4px solid #74c0fc;padding:8px 12px;border-radius:0 10px 10px 0;font-size:13px;margin:0 0 14px}
+ .hero{background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px} .hero.giving-day{border-top:8px solid var(--accent)} .hero.monthly{border-top:8px solid var(--good)}
+ .kick{font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--accent-d)} h1{margin:6px 0 8px;font-size:28px;line-height:1.2} p{margin:8px 0}
+ .thermo{margin:16px 0 4px} .bar{height:18px;border-radius:999px;background:#ece6dd;overflow:hidden} .bar i{display:block;height:100%;background:var(--good);transition:width .6s}
+ .nums{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:14px;color:var(--muted)} .nums b{color:var(--ink);font-size:18px}
+ .card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px;margin-top:14px}
+ .amts{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0} .amts button,.btn{border:1.5px solid var(--accent);background:#fff;color:var(--accent-d);border-radius:12px;min-height:48px;min-width:64px;padding:0 16px;font:inherit;font-weight:700;cursor:pointer} .amts button[aria-pressed=true],.btn.primary{background:var(--accent);color:#fff}
+ label{display:block;font-size:14px;color:var(--muted);margin:10px 0 3px} input[type=text],input[type=email],input[type=number]{font:inherit;border:1px solid #d0d5dd;border-radius:10px;padding:10px 12px;min-height:46px;width:100%}
+ .chk{display:flex;gap:10px;align-items:flex-start;color:var(--ink);font-size:14px} .chk input{width:22px;height:22px;margin-top:2px;flex:none}
+ .small{font-size:13px;color:var(--muted)} .share{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px} .share a,.share button{min-height:44px;display:inline-flex;align-items:center;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--ink);font:inherit;text-decoration:none;cursor:pointer}
+ pre{white-space:pre-wrap;font:inherit;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:14px;margin:8px 0} [hidden]{display:none!important}
+ .count{font-variant-numeric:tabular-nums;font-weight:700}
+</style></head><body>
+<div class="wrap">
+ <p class="demo" id="demo"><b>Demo page.</b> No payment is taken and nothing leaves your browser. Campaign figures are a snapshot passed in the link; a live deployment serves them from the server.</p>
+ <section class="hero" id="hero" aria-labelledby="t">
+  <div class="kick" id="kick"></div><h1 id="t"></h1><p id="story"></p><p id="match" class="small" hidden></p>
+  <div class="thermo"><div class="bar" role="progressbar" aria-label="Progress toward the goal" id="bar"><i id="fill" style="width:0"></i></div>
+   <div class="nums"><span><b id="raised"></b> raised</span><span id="goalTxt"></span><span id="left"></span></div></div>
+ </section>
+ <section class="card" id="giveCard" aria-labelledby="gh">
+  <h2 id="gh" style="margin:0;font-size:20px">Give a gift</h2>
+  <div class="amts" id="amts" role="group" aria-label="Amount"></div>
+  <label for="amt">Or another amount</label><input id="amt" type="number" min="1" max="5000" inputmode="numeric">
+  <label class="chk" for="mon" style="margin-top:12px"><input type="checkbox" id="mon"><span id="monTxt">Make this a monthly gift. You can cancel or change it any time.</span></label>
+  <label for="fn">First name (optional)</label><input id="fn" type="text" autocomplete="given-name" maxlength="40">
+  <label for="em">Email (optional, only if you want a receipt or updates)</label><input id="em" type="email" autocomplete="email" maxlength="120">
+  <label class="chk" for="rc"><input type="checkbox" id="rc"><span>Email me a receipt for this gift. (A receipt is not marketing.)</span></label>
+  <label class="chk" for="mk"><input type="checkbox" id="mk"><span id="mkTxt">Also send me occasional updates about the animals. Not ticked unless you tick it, and you can stop any time.</span></label>
+  <p class="small" id="priv">We store only what you type here, in this browser, for this demo. No cookies, no tracking.</p>
+  <button class="btn primary" id="go" style="width:100%;margin-top:6px">Give (simulated)</button>
+ </section>
+ <section class="card" id="thanks" hidden aria-live="polite"><h2 style="margin:0;font-size:20px">Thank you</h2><pre id="msg"></pre><p class="small" id="after"></p></section>
+ <section class="card"><h2 style="margin:0;font-size:18px">Share this page</h2><p class="small">One link, sent to three friends, often does more than your own gift.</p>
+  <div class="share"><button id="cp">Copy link</button><a id="wa" target="_blank" rel="noopener">WhatsApp</a><a id="ml">Email</a><button id="nv" hidden>Share…</button></div><p class="small" id="cpOk" role="status"></p></section>
+ <p class="small" style="margin-top:18px"><a href="staff.html#campaigns">Back to the staff CRM</a> · Built for the PetFinder.my AI Fur Good hackathon (MIT licence).</p>
+</div>
+<script src="fg-core.js"></script>
+<script>
+(() => {
+ const $ = id => document.getElementById(id), qs = new URLSearchParams(location.search);
+ const fallback = { id: "demo", name: "Giving Tuesday for our animals", desc: "One day, one goal: cover vaccines and vet visits for the animals in our care.", goal: 800, raised: 410, gifts: 31, end: Date.now() + 20 * 3600000, page: "giving-day", shelter: "Demo Shelter", cur: "$", thanksStyle: "personal", match: "" };
+ let c = fallback; try { const h = new URLSearchParams(location.hash.slice(1)).get("d"); if (h) c = Object.assign({}, fallback, JSON.parse(decodeURIComponent(escape(atob(h.replace(/-/g, "+").replace(/_/g, "/")))))); } catch (e) {}
+ const C = c.cur || "$", ref = qs.get("ref") || "", money = n => C + (C.length > 1 ? " " : "") + Math.round(n).toLocaleString();
+ let extra = 0, extraN = 0, sel = 25;
+ $("hero").classList.add(c.page === "giving-day" ? "giving-day" : c.page === "monthly" ? "monthly" : "std");
+ $("kick").textContent = c.page === "giving-day" ? "Giving day appeal" : c.page === "monthly" ? "Monthly sponsors" : "Appeal";
+ $("t").textContent = c.name; document.title = c.name + " – " + c.shelter; $("story").textContent = c.desc || "Every gift goes to the animals in the care of " + c.shelter + ".";
+ if (c.match) { $("match").hidden = false; $("match").textContent = c.match; }
+ if (c.page === "monthly") { $("mon").checked = true; $("monTxt").textContent = "Monthly gift (this is what this page is for). You can cancel or change it any time."; sel = 10; }
+ function draw() { const r = c.raised + extra, pct = c.goal ? Math.min(100, Math.round(100 * r / c.goal)) : null; $("raised").textContent = money(r);
+  $("fill").style.width = (pct == null ? 0 : pct) + "%"; $("bar").setAttribute("aria-valuenow", pct == null ? 0 : pct); $("goalTxt").textContent = c.goal ? `${pct}% of ${money(c.goal)}` : "No fixed goal: this stream is always on";
+  $("left").textContent = c.end ? (c.end > Date.now() ? (c.page === "giving-day" && c.end - Date.now() < 48 * 3600000 ? Math.max(1, Math.round((c.end - Date.now()) / 3600000)) + " hours left" : Math.ceil((c.end - Date.now()) / 86400000) + " days left") : "Ended") : (c.gifts + extraN) + " gifts"; }
+ const amts = c.page === "monthly" ? (c.monthlyPresets || [5, 10, 15, 25]) : (c.presets || [10, 25, 50, 100]); if (c.page === "monthly") sel = amts[1]; else sel = amts[1];
+ function amtBtns() { $("amts").replaceChildren(...amts.map(a => { const b = document.createElement("button"); b.textContent = money(a); b.setAttribute("aria-pressed", String(sel === a && !$("amt").value)); b.onclick = () => { sel = a; $("amt").value = ""; amtBtns(); }; return b; })); }
+ $("amt").addEventListener("input", amtBtns); amtBtns(); draw();
+ // sharing
+ const url = location.href.split("#")[0] + location.hash, text = `${c.name}: ${c.shelter} is raising ${c.goal ? money(c.goal) : "funds"} for the animals in its care. Would you chip in or pass this on?`;
+ $("wa").href = "https://wa.me/?text=" + encodeURIComponent(text + " " + url); $("ml").href = "mailto:?subject=" + encodeURIComponent(c.name) + "&body=" + encodeURIComponent(text + "\n\n" + url);
+ $("cp").onclick = () => { (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => $("cpOk").textContent = "Link copied.", () => $("cpOk").textContent = url); };
+ if (navigator.share) { $("nv").hidden = false; $("nv").onclick = () => navigator.share({ title: c.name, text, url }).catch(() => {}); }
+ // the simulated gift. It is queued in this browser; the staff CRM on the same origin picks it up, so the whole path can be tried end to end.
+ $("go").onclick = () => { const a = Math.round(+$("amt").value || sel); if (!(a >= 1 && a <= 5000)) return $("priv").textContent = "Please choose an amount between 1 and 5,000.";
+  const em = $("em").value.trim().toLowerCase(), okEm = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em), first = $("fn").value.trim().slice(0, 40), rc = $("rc").checked && okEm, mk = $("mk").checked && okEm;
+  if (($("rc").checked || $("mk").checked) && !okEm) return $("priv").textContent = "To get a receipt or updates, please enter a valid email, or untick the boxes.";
+  try { const box = JSON.parse(localStorage.getItem("fg_appeal_inbox") || "[]"); box.push({ id: "a" + Date.now().toString(36), c: c.id, amount: a, monthly: $("mon").checked, first, email: okEm ? em : "", receipt: rc, marketing: mk, ref, t: Date.now() }); localStorage.setItem("fg_appeal_inbox", JSON.stringify(box.slice(-200))); } catch (e) {}
+  extra += a; extraN++; draw(); $("giveCard").hidden = true; const v = { first: first || "friend", name: first || "friend", pet: "our animals", amount: a, count: 1, total: a, shelter: c.shelter };
+  const t = FG.thankPreview({ shelter: c.shelter, settings: { locale: c.locale || "us" }, thanks: { style: c.thanksStyle || "personal", impact: c.impact || undefined } }, c.thanksStyle || "personal", v); $("thanks").hidden = false; $("msg").textContent = t.subject + "\n\n" + t.body.replace(/\n\nUnsubscribe:.*/, "");
+  $("after").textContent = em && rc ? "A receipt would be emailed to you (simulated)." : "No email was kept. " + (mk ? "" : "You will not receive marketing.") + " In the staff CRM (same browser), this gift appears under the campaign, triggers the thank-you journey and, for larger gifts, a task for a person to follow up."; };
+})();
+</script></body></html>

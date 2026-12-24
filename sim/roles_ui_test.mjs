@@ -6,7 +6,7 @@ const require = createRequire(import.meta.url); const { chromium } = require("pl
 const root = path.resolve(new URL("..", import.meta.url).pathname), types = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json" };
 const srv = http.createServer((q, r) => { const f = path.join(root, q.url.split("?")[0].replace(/^\/$/, "/staff.html")); fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { "content-type": types[path.extname(f)] || "application/octet-stream" }); r.end(d); }); }).listen(0);
 const url = "http://127.0.0.1:" + srv.address().port + "/staff.html";
-const TABPERM = { today: "view", autopilot: "approve", donors: "view", tasks: "view", inbox: "tasks", calls: "pii", messages: "approve", campaigns: "money", data: "export", audit: "audit", settings: "settings" };
+const TABPERM = { today: "view", autopilot: "approve", donors: "view", tasks: "view", inbox: "tasks", calls: "pii", messages: "approve", campaigns: "money", reports: "money", data: "export", connect: "settings", audit: "audit", settings: "settings" };
 const browser = await chromium.launch(), page = await browser.newPage(), errs = []; page.on("pageerror", e => errs.push(e.message)); page.on("dialog", d => d.accept());
 await page.goto(url); await page.waitForSelector("h2");
 for (const role of Object.keys(FG.ROLES)) { await page.selectOption("#role", role); await page.waitForTimeout(100);

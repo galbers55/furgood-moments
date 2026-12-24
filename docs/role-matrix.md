@@ -79,3 +79,6 @@ When the layer is off, no AI control is shown to anyone. The server enforces the
 
 ## Demo note
 The role picker in the header is for demonstration. In production sign-in sets the role and the server enforces it.
+
+## Dashboard tiles (stage 10)
+Every tile declares the permission it needs. A tile whose permission the role lacks is not offered, not shown, and not saved into the layout. Organization-locked tiles follow the same rule, so locking a money tile never exposes money to a coordinator. Only `settings` (admin) can lock tiles or edit their definitions.
