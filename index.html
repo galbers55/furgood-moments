@@ -6,7 +6,7 @@
 <title>Fur Good Moments – widget demo</title>
 <meta name="description" content="Embeddable widget that turns everyday pet-lover moments into small gifts for shelters. Demo with synthetic pets and simulated payments.">
 <style>
-  :root { --ink:#1d2433; --muted:#667085; --line:#e8eaee; --bg:#faf7f3; --card:#fff; --accent:#e8590c; --accent-d:#c94a07; --accent-soft:#fff1e6; --ok:#2b8a3e; --ok-soft:#ebfbee; --warn:#b45309; --warn-soft:#fff4e6; --r:16px; --shadow:0 1px 2px rgba(16,24,40,.05),0 8px 24px rgba(16,24,40,.06); }
+  :root { --ink:#1f2350; --muted:#5b6475; --line:#e8eaee; --bg:#fdf1e7; --card:#fff; --accent:#b8195f; --accent-d:#8f1049; --accent-soft:#fde4ef; --ok:#237a35; --ok-soft:#ebfbee; --warn:#b45309; --warn-soft:#fff4e6; --r:16px; --shadow:0 1px 2px rgba(16,24,40,.05),0 8px 24px rgba(16,24,40,.06); }
   * { box-sizing:border-box; }
   html { -webkit-text-size-adjust:100%; }
   body { margin:0; font:16px/1.5 ui-rounded,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
@@ -85,7 +85,7 @@
 </style>
 </head>
 <body>
-<header class="host"><b>Demo shelter listing page</b><span>Synthetic pets and simulated payments. Not PetFinder.my.</span><a href="rescuer.html" style="margin-left:auto;color:#c94a07;font-size:14px">For rescuers: score a listing, get the embed tag</a><a href="crm.html" style="color:#c94a07;font-size:14px">Donor CRM</a></header>
+<header class="host"><b>Demo shelter listing page</b><span>Synthetic pets and simulated payments. Not PetFinder.my.</span><a href="rescuer.html" style="margin-left:auto;color:#8f1049;font-size:14px">For rescuers: score a listing, get the embed tag</a><a href="crm.html" style="color:#8f1049;font-size:14px">Donor CRM</a></header>
 
 <main>
   <section class="hero" aria-label="Pet listing">
@@ -387,8 +387,8 @@
     c.fillStyle = "#1d2433"; c.font = `800 ${40*k}px ui-rounded,system-ui,sans-serif`; c.fillText("Proud pet parent 🐾", pad, pad+ph+62*k);
     c.fillStyle = "#667085"; c.font = `${22*k}px ui-rounded,system-ui,sans-serif`;
     c.fillText(`This card helped feed ${p.name} at the demo shelter.`, pad, pad+ph+100*k);
-    c.fillStyle = "#e8590c"; c.font = `700 ${20*k}px ui-rounded,system-ui,sans-serif`; c.fillText("Make yours · Fur Good Moments", pad, pad+ph+138*k);
-    if (!hd) { c.save(); c.globalAlpha = .28; c.fillStyle = "#e8590c"; c.font = `800 ${74*k}px system-ui`; c.translate(W/2, pad+ph/2); c.rotate(-0.4); c.textAlign = "center"; c.fillText("PREVIEW", 0, 0); c.restore(); }
+    c.fillStyle = "#b8195f"; c.font = `700 ${20*k}px ui-rounded,system-ui,sans-serif`; c.fillText("Make yours · Fur Good Moments", pad, pad+ph+138*k);
+    if (!hd) { c.save(); c.globalAlpha = .28; c.fillStyle = "#b8195f"; c.font = `800 ${74*k}px system-ui`; c.translate(W/2, pad+ph/2); c.rotate(-0.4); c.textAlign = "center"; c.fillText("PREVIEW", 0, 0); c.restore(); }
   }
   const saveCv = (cv, n) => { const a = document.createElement('a'); a.download = n; a.href = cv.toDataURL('image/png'); a.click(); };
   $('photoIn').addEventListener('change', e => onPhotos(e.target.files));
@@ -462,7 +462,7 @@
     const nose = cat ? `<path d="M192 166 h16 l-8 10 Z" fill="#e58f9b"/>` : `<ellipse cx="200" cy="166" rx="15" ry="10" fill="${dark}"/><path d="M200 176 v10 M200 186 q-12 10 -22 2 M200 186 q12 10 22 2" stroke="${dark}" stroke-width="3" fill="none" stroke-linecap="round"/>`;
     const eyes = [-1,1].map(s => `<ellipse cx="${200+s*42}" cy="140" rx="12" ry="${cat ? 14 : 12}" fill="${dark}"/><circle cx="${200+s*42+4}" cy="135" r="4.5" fill="#fff"/>`).join("");
     const mark = p.name === "Mochi" ? `<ellipse cx="200" cy="98" rx="22" ry="12" fill="${patch}" opacity=".9"/>` : p.name === "Bobo" ? `<ellipse cx="152" cy="132" rx="26" ry="30" fill="#6e4d36" opacity=".55"/>` : p.name === "Kiki" ? `<path d="M186 86 v18 M200 82 v22 M214 86 v18" stroke="#7d8896" stroke-width="5" stroke-linecap="round"/>` : p.name === "Rusty" ? `<path d="M200 70 q-14 30 0 48" stroke="${patch}" stroke-width="16" stroke-linecap="round" fill="none"/>` : "";
-    const collar = `<path d="M142 232 Q200 262 258 232" stroke="#e8590c" stroke-width="12" fill="none" stroke-linecap="round"/><circle cx="200" cy="256" r="9" fill="#ffd43b" stroke="#e8a900" stroke-width="2"/>`;
+    const collar = `<path d="M142 232 Q200 262 258 232" stroke="#b8195f" stroke-width="12" fill="none" stroke-linecap="round"/><circle cx="200" cy="256" r="9" fill="#ffd43b" stroke="#e8a900" stroke-width="2"/>`;
     return `<svg viewBox="0 8 400 272" preserveAspectRatio="xMidYMax meet" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%"><defs><radialGradient id="fur${p.id}" cx="40%" cy="30%" r="80%"><stop offset="0" stop-color="${c}"/><stop offset="1" stop-color="${c}" stop-opacity=".82"/></radialGradient></defs>
       <ellipse cx="200" cy="246" rx="120" ry="12" fill="#000" opacity=".07"/>${ears}<ellipse cx="200" cy="205" rx="92" ry="68" fill="${c}"/><circle cx="200" cy="145" r="84" fill="url(#fur${p.id})"/>${mark}${muzzle}${eyes}${nose}${whisk}${collar}</svg>`;
   }

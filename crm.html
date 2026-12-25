@@ -3,7 +3,7 @@
 <title>Fur Good Donor CRM – demo with synthetic donors</title>
 <meta name="description" content="Rescuer donor system of record: segments, donor scores, next best actions, automated journeys and the learning A/B results. Synthetic donors.">
 <style>
- :root{--ink:#1d2433;--muted:#5b6475;--line:#e8eaee;--bg:#faf7f3;--card:#fff;--accent:#e8590c;--accent-d:#c94a07;--soft:#fff1e6;--ok:#2b8a3e;--warn:#b45309;--r:14px}
+ :root{--ink:#1f2350;--muted:#5b6475;--line:#e8eaee;--bg:#fdf1e7;--card:#fff;--accent:#b8195f;--accent-d:#8f1049;--soft:#fde4ef;--ok:#237a35;--warn:#b45309;--r:14px}
  *{box-sizing:border-box} body{margin:0;font:15px/1.5 ui-rounded,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
  header{background:#fff;border-bottom:1px solid var(--line);padding:12px 20px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline} header b{font-size:17px} header span,header a{font-size:13px;color:var(--muted)} header a{color:var(--accent-d);margin-left:auto}
  nav{display:flex;gap:4px;padding:10px 16px 0;max-width:1100px;margin:0 auto;flex-wrap:wrap} nav button{border:0;background:none;padding:10px 14px;border-radius:10px 10px 0 0;cursor:pointer;color:var(--muted);font:inherit;min-height:44px} nav button[aria-selected=true]{background:#fff;color:var(--ink);font-weight:700;box-shadow:0 -1px 0 var(--line),1px 0 0 var(--line),-1px 0 0 var(--line)}
@@ -34,7 +34,7 @@
  const fitRows = state.donors.map(d => FG.donorStats(d, state.gifts, NOW)).filter(s => s.n && !s.monthly).map(s => ({ x: s.x, tx: s.tx, T: s.T }));
  const model = FG.bgnbdFit(fitRows); const scores = () => state.donors.filter(d => !d.deleted).map(d => Object.assign({ d }, FG.scoreDonor(d, state.gifts, model, NOW)));
  let post = (() => { try { return JSON.parse(localStorage.getItem("fg_post")); } catch (e) { return null; } })() || FG.newPost(), sim = false;
- const SEG = { "monthly sponsor": "#2b8a3e", champion: "#e8590c", active: "#74c0fc", new: "#94d82d", "at-risk": "#fcc419", "monthly-at-risk": "#f08c00", lapsed: "#adb5bd", prospect: "#dee2e6" };
+ const SEG = { "monthly sponsor": "#2b8a3e", champion: "#b8195f", active: "#74c0fc", new: "#94d82d", "at-risk": "#fcc419", "monthly-at-risk": "#f08c00", lapsed: "#adb5bd", prospect: "#dee2e6" };
  const tabs = { overview: "Overview", today: "Today", donors: "Donors", journeys: "Journeys", learn: "Learning A/B", privacy: "Privacy & portal", how: "How it works" };
  let cur = "overview", segFilter = null, outbox = [];
  const nav = document.getElementById("tabs"), main = document.getElementById("main");
@@ -54,7 +54,7 @@
     $("div", { class: "legend" }, Object.entries(cnt).map(([k, v]) => $("span", {}, $("i", { style: "background:" + SEG[k] }), `${k} ${v}`))));
    const weeks = 26, w = Array.from({ length: weeks }, () => 0); g.forEach(x => { const i = weeks - 1 - Math.floor((NOW - x.t) / (7 * DAY)); if (i >= 0) w[i] += x.amount; }); const mx = Math.max(...w, 1);
    main.append($("h3", {}, "Weekly giving, last 26 weeks"), (() => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", `0 0 ${weeks * 14} 70`); s.setAttribute("style", "width:100%;max-width:640px"); s.setAttribute("role", "img"); s.setAttribute("aria-label", "Weekly giving bars");
-     w.forEach((v, i) => { const r = document.createElementNS("http://www.w3.org/2000/svg", "rect"); const h = 60 * v / mx; r.setAttribute("x", i * 14 + 1); r.setAttribute("y", 66 - h); r.setAttribute("width", 11); r.setAttribute("height", h); r.setAttribute("rx", 2); r.setAttribute("fill", "#e8590c"); s.append(r); }); return s; })());
+     w.forEach((v, i) => { const r = document.createElementNS("http://www.w3.org/2000/svg", "rect"); const h = 60 * v / mx; r.setAttribute("x", i * 14 + 1); r.setAttribute("y", 66 - h); r.setAttribute("width", 11); r.setAttribute("height", h); r.setAttribute("rx", 2); r.setAttribute("fill", "#b8195f"); s.append(r); }); return s; })());
    main.append($("h3", {}, "Where gifts come from"), $("table", {}, $("thead", {}, $("tr", {}, ["Source", "Raised", "Share"].map(x => $("th", {}, x)))), $("tbody", {}, Object.entries(src).sort((a, b) => b[1] - a[1]).map(([k, v]) => $("tr", {}, $("td", {}, k), $("td", {}, usd(v)), $("td", {}, pct(v / total)))))),
     $("div", { class: "note" }, "Source comes from the link a visitor arrived by (friend share, email, campaign, direct). Friend shares are the peer-to-peer channel."));
   },
