@@ -18,6 +18,8 @@ Cumulative overlay: includes stage 14, so uploading it alone is enough if stage 
 - Type scale and spacing tokens, card elevation, 44 px touch targets on phones and tablets, strong focus rings, dark mode (Profile menu, Appearance: Match my device / Light / Dark).
 - Checked with axe-core (WCAG 2 A and AA) on every tab in light and dark: no violations.
 
+- **Layout fix:** the page shell no longer stretches the header row on short pages (every role); a coordinator's Tasks drawer on Today opens by default.
+
 ## Not changed
 `index.html`, `team.html` and `crm.html` (public pages) keep their own palette. Appeal pages use the new default palette and the org brand.
 
