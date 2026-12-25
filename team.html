@@ -1,22 +1,24 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="theme.js"></script>
+<link rel="stylesheet" href="theme-dark.css">
 <title>Fur Good Teams – give together (demo)</title>
 <meta name="description" content="Start or join a fundraising team for a shelter pet. Each member gets a share link; gifts through it credit the member and the team. Demo with simulated payments.">
 <style>
  :root{--ink:#1f2350;--muted:#5b6475;--line:#e8eaee;--bg:#fdf1e7;--accent:#b8195f;--accent-d:#8f1049;--soft:#fde4ef;--ok:#237a35}
  *{box-sizing:border-box} body{margin:0;font:16px/1.5 ui-rounded,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
- header{background:#fff;border-bottom:1px solid var(--line);padding:12px 20px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline} header b{font-size:17px} header span,header a{font-size:13px;color:var(--muted)} header a{color:var(--accent-d)} header .sp{margin-left:auto}
- main{max-width:980px;margin:18px auto 56px;padding:0 16px} .card{background:#fff;border-radius:16px;box-shadow:0 1px 2px rgba(16,24,40,.08);padding:18px 20px;margin-bottom:16px} h1{margin:0 0 4px;font-size:28px;letter-spacing:-.01em} h2{margin:0 0 8px;font-size:18px} .small{font-size:13px;color:var(--muted)}
- .bar{height:16px;border-radius:999px;background:#ece6dd;overflow:hidden;margin:10px 0 4px} .bar i{display:block;height:100%;background:var(--ok);border-radius:999px;transition:width .6s}
+ header{background:var(--card);border-bottom:1px solid var(--line);padding:12px 20px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline} header b{font-size:17px} header span,header a{font-size:13px;color:var(--muted)} header a{color:var(--accent-d)} header .sp{margin-left:auto}
+ main{max-width:980px;margin:18px auto 56px;padding:0 16px} .card{background:var(--card);border-radius:16px;box-shadow:0 1px 2px rgba(16,24,40,.08);padding:18px 20px;margin-bottom:16px} h1{margin:0 0 4px;font-size:28px;letter-spacing:-.01em} h2{margin:0 0 8px;font-size:18px} .small{font-size:13px;color:var(--muted)}
+ .bar{height:16px;border-radius:999px;background:var(--track,#ece6dd);overflow:hidden;margin:10px 0 4px} .bar i{display:block;height:100%;background:var(--ok);border-radius:999px;transition:width .6s}
  .two{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start} @media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
- .btn{border:1.5px solid var(--accent);background:#fff;color:var(--accent-d);border-radius:12px;min-height:46px;padding:0 16px;font:inherit;font-weight:700;cursor:pointer} .btn.primary{background:var(--accent);color:#fff} .btn.sm{min-height:36px;font-size:14px}
+ .btn{border:1.5px solid var(--accent);background:var(--card);color:var(--accent-d);border-radius:12px;min-height:46px;padding:0 16px;font:inherit;font-weight:700;cursor:pointer} .btn.primary{background:var(--accent);color:#fff} .btn.sm{min-height:36px;font-size:14px}
  :focus-visible{outline:3px solid #74c0fc;outline-offset:2px}
  input,select,textarea{font:inherit;border:1px solid #d0d5dd;border-radius:10px;padding:9px 12px;min-height:44px;width:100%} textarea{min-height:90px} label{display:block;font-size:13px;color:var(--muted);margin:10px 0 3px} label.chk{display:flex;gap:8px;align-items:flex-start;color:var(--muted)} label.chk input{width:auto;min-height:0;margin-top:4px}
- .amts{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0} .amts button{flex:1;min-width:64px;border:1.5px solid var(--line);background:#fff;border-radius:12px;min-height:48px;font:inherit;font-weight:700;cursor:pointer} .amts button[aria-pressed=true]{border-color:var(--accent);background:var(--soft);color:var(--accent-d)}
+ .amts{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0} .amts button{flex:1;min-width:64px;border:1.5px solid var(--line);background:var(--card);border-radius:12px;min-height:48px;font:inherit;font-weight:700;cursor:pointer} .amts button[aria-pressed=true]{border-color:var(--accent);background:var(--soft);color:var(--accent-d)}
  table{width:100%;border-collapse:collapse;font-size:14px} th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)} th{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
  .feed{list-style:none;margin:0;padding:0} .feed li{padding:8px 0;border-bottom:1px solid var(--line);font-size:14px} .feed time{color:var(--muted);font-size:12px;display:block}
- .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px} .tcard{background:#fff;border-radius:16px;box-shadow:0 1px 2px rgba(16,24,40,.08);padding:16px;display:block;color:inherit;text-decoration:none} .tcard:hover{box-shadow:0 4px 14px rgba(16,24,40,.12)}
- .note{border-left:4px solid #74c0fc;background:#f1f9ff;padding:8px 12px;border-radius:0 10px 10px 0;font-size:13px;margin:10px 0} .ok{color:var(--ok);font-weight:700}
+ .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px} .tcard{background:var(--card);border-radius:16px;box-shadow:0 1px 2px rgba(16,24,40,.08);padding:16px;display:block;color:inherit;text-decoration:none} .tcard:hover{box-shadow:0 4px 14px rgba(16,24,40,.12)}
+ .note{border-left:4px solid #74c0fc;background:var(--note-bg,#f1f9ff);padding:8px 12px;border-radius:0 10px 10px 0;font-size:13px;margin:10px 0} .ok{color:var(--ok);font-weight:700}
  dialog{border:0;border-radius:16px;padding:22px;max-width:380px;width:92vw;box-shadow:0 24px 64px rgba(16,24,40,.3)} dialog::backdrop{background:rgba(16,24,40,.45)} dialog menu{display:flex;gap:8px;justify-content:flex-end;padding:0;margin:16px 0 0}
  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s} .toast.show{opacity:1} [hidden]{display:none!important} .hp{position:absolute;left:-9999px}
 </style></head><body>

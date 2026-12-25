@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="theme.js"></script>
 <title>Fur Good Staff CRM – demo with synthetic donors</title>
 <meta name="description" content="Working donor CRM for rescue and shelter staff: donor records, consent log, tasks, message review queue, offline gift entry, campaigns, CSV import and export, audit log. Synthetic data.">
 <style>
@@ -51,7 +52,7 @@
  :root{--brand:#b8195f;--brand-d:#8f1049;--accent:#b8195f;--accent-d:#8f1049;--link:#a3154f;--coral:#e8832a;--sun:#f2b04a;--teal:#1f6f8b;--grass:#8fc26a;--soft:#fde4ef;--bg:#fdf1e7;--card:#fff;--sand:#f8e2d0;--ink:#1f2350;--muted:#565b75;--line:#ecd9c8;--focus:#1f6f8b;--band:#1f2350;--on-band:#fff;
   --fs-0:13.5px;--fs-1:15px;--fs-2:16px;--fs-3:18px;--fs-4:22px;--fs-5:28px;--sp-1:4px;--sp-2:8px;--sp-3:12px;--sp-4:16px;--sp-5:24px;--r-1:10px;--r-2:14px;--sh-1:0 1px 2px rgba(16,24,40,.05),0 1px 3px rgba(16,24,40,.07);--sh-2:0 4px 14px rgba(16,24,40,.10)}
  html[data-theme=dark]{--ok:#7ad08f;--warn:#f0b35a;--bg:#14152e;--card:#1d1f42;--sand:#272a55;--ink:#ecedf7;--muted:#b3b6d6;--line:#34376a;--soft:#3a1d33;--link:#ff8fbd;--focus:#8ad7ff;--band:#101230;--sh-1:0 1px 2px rgba(0,0,0,.4);--sh-2:0 4px 14px rgba(0,0,0,.45);color-scheme:dark}
- @media(prefers-color-scheme:dark){html:not([data-theme]){--ok:#7ad08f;--warn:#f0b35a;--bg:#14152e;--card:#1d1f42;--sand:#272a55;--ink:#ecedf7;--muted:#b3b6d6;--line:#34376a;--soft:#3a1d33;--link:#ff8fbd;--focus:#8ad7ff;--band:#101230;color-scheme:dark}}
+ 
  body{font-size:var(--fs-1);display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"hd hd" "sd mn";grid-template-rows:auto 1fr;align-items:start;align-content:start;min-height:100vh;background:var(--bg);color:var(--ink)}
  header{grid-area:hd;background:var(--band);color:var(--on-band);border-bottom:4px solid var(--coral);padding:8px 20px;min-height:60px} header .s{color:#d6d9f0} header a{color:#fff} header b{font-size:var(--fs-3)} header label{color:#fff}
  .bm{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:12px;background:var(--sun);font-size:22px;overflow:hidden} .bm.haslogo{background:#fff} .bm img{max-width:100%;max-height:100%}
@@ -86,7 +87,7 @@
  @media print{body{display:block;background:#fff;color:#000} :root,html[data-theme=dark]{--card:#fff;--ink:#000;--bg:#fff;--line:#bbb} #side,.twocharts,.navtg{display:none!important} main{box-shadow:none;margin:0;border:0}}
 </style></head><body>
 <header><span class="bm" id="bmark" aria-hidden="true">🐾</span><b id="bname">Fur Good Staff CRM</b><span class="s">Demo: synthetic donors, simulated sends, data stays in this browser.</span>
- <span class="r"><span id="who" aria-live="polite"></span><details id="prof" class="prof"><summary>Profile</summary><div class="profbox"><label for="role" style="margin:0">Switch demo user (demo only)</label><select id="role" aria-label="Role"><option value="admin">Admin</option><option value="fundraiser" selected>Fundraiser</option><option value="coordinator">Volunteer coordinator</option><option value="viewer">Viewer</option></select><label for="theme" style="margin:0">Appearance</label><select id="theme" aria-label="Appearance"><option value="auto">Match my device</option><option value="light">Light</option><option value="dark">Dark</option></select><button class="btn sm" id="signout">Sign out</button></div></details><a href="crm.html">Analytics</a> <a href="index.html">Widget</a></span></header>
+ <span class="r"><span id="who" aria-live="polite"></span><details id="prof" class="prof"><summary>Profile</summary><div class="profbox"><label for="role" style="margin:0">Switch demo user (demo only)</label><select id="role" aria-label="Role"><option value="admin">Admin</option><option value="fundraiser" selected>Fundraiser</option><option value="coordinator">Volunteer coordinator</option><option value="viewer">Viewer</option></select><button class="btn sm" id="signout">Sign out</button></div></details><a href="crm.html">Analytics</a> <a href="index.html">Widget</a></span></header>
 <aside id="side"><button id="navtoggle" class="navtg" aria-expanded="true" aria-controls="tabs"><svg viewBox="0 0 24 24" class="ni" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span class="nl">Collapse menu</span></button><nav role="tablist" id="tabs" aria-orientation="vertical" aria-label="Sections"></nav></aside><main id="main"></main><div class="toast" id="toast" role="status" aria-live="polite"></div>
 <dialog id="dlg" aria-label="Donor record"></dialog>
 <div id="signin" role="dialog" aria-modal="true" hidden></div>
@@ -834,7 +835,7 @@ V.autopilot = function () { _apV(); const dg = [...main.children].find(k => /^Da
  function applyBrand() { const br = brand(), r = document.documentElement.style, bn = document.getElementById("bname"), bm = document.getElementById("bmark"); bn.textContent = br.name || "Fur Good Staff CRM"; bm.replaceChildren(br.logo ? $("img", { src: br.logo, alt: "" }) : document.createTextNode("🐾")); bm.classList.toggle("haslogo", !!br.logo);
   if (hexOk(br.primary) && br.primary.toLowerCase() !== BR0.primary) { r.setProperty("--accent", br.primary); r.setProperty("--accent-d", shade(br.primary, .8)); r.setProperty("--link", shade(br.primary, .8)); } else { ["--accent", "--accent-d", "--link"].forEach(k => r.removeProperty(k)); }
   if (hexOk(br.accent)) r.setProperty("--coral", br.accent); }
- { const th = document.getElementById("theme"), set = v => { document.documentElement.dataset.theme = v === "auto" ? "" : v; if (v === "auto") delete document.documentElement.dataset.theme; try { localStorage.setItem("fg_theme", v); } catch (e) {} }; th.value = localStorage.getItem("fg_theme") || "auto"; set(th.value); th.addEventListener("change", () => set(th.value)); }
+
  { const _today = V.today; V.today = function () { _today.apply(this, arguments); if (!can("money")) return; const t = main.querySelector(".tiles"); let a = t; while (a && a.parentElement !== main) a = a.parentElement; if (!a) return;
    const ctx = dashCtx(), d = FG.widgetData(ctx, { metric: "raised", type: "line", range: 90 }), live2 = S.campaigns.filter(c => c.type === "appeal" && c.goal && !c.archived && c.start <= NOW && c.end >= NOW);
    const c1 = $("section", { class: "chcard", "aria-label": "Giving trend" }, $("h3", {}, "Giving, last 90 days"), chartFor(d), $("div", { class: "small" }, d.text + " raised" + (d.prevText != null ? ` (before: ${d.prevText})` : "")));

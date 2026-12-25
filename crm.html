@@ -1,23 +1,25 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="theme.js"></script>
+<link rel="stylesheet" href="theme-dark.css">
 <title>Fur Good Donor CRM – demo with synthetic donors</title>
 <meta name="description" content="Rescuer donor system of record: segments, donor scores, next best actions, automated journeys and the learning A/B results. Synthetic donors.">
 <style>
  :root{--ink:#1f2350;--muted:#5b6475;--line:#e8eaee;--bg:#fdf1e7;--card:#fff;--accent:#b8195f;--accent-d:#8f1049;--soft:#fde4ef;--ok:#237a35;--warn:#b45309;--r:14px}
  *{box-sizing:border-box} body{margin:0;font:15px/1.5 ui-rounded,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
- header{background:#fff;border-bottom:1px solid var(--line);padding:12px 20px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline} header b{font-size:17px} header span,header a{font-size:13px;color:var(--muted)} header a{color:var(--accent-d);margin-left:auto}
- nav{display:flex;gap:4px;padding:10px 16px 0;max-width:1100px;margin:0 auto;flex-wrap:wrap} nav button{border:0;background:none;padding:10px 14px;border-radius:10px 10px 0 0;cursor:pointer;color:var(--muted);font:inherit;min-height:44px} nav button[aria-selected=true]{background:#fff;color:var(--ink);font-weight:700;box-shadow:0 -1px 0 var(--line),1px 0 0 var(--line),-1px 0 0 var(--line)}
+ header{background:var(--card);border-bottom:1px solid var(--line);padding:12px 20px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline} header b{font-size:17px} header span,header a{font-size:13px;color:var(--muted)} header a{color:var(--accent-d);margin-left:auto}
+ nav{display:flex;gap:4px;padding:10px 16px 0;max-width:1100px;margin:0 auto;flex-wrap:wrap} nav button{border:0;background:none;padding:10px 14px;border-radius:10px 10px 0 0;cursor:pointer;color:var(--muted);font:inherit;min-height:44px} nav button[aria-selected=true]{background:var(--card);color:var(--ink);font-weight:700;box-shadow:0 -1px 0 var(--line),1px 0 0 var(--line),-1px 0 0 var(--line)}
  nav button:focus-visible,.btn:focus-visible,.chip:focus-visible,tr[tabindex]:focus-visible{outline:3px solid #74c0fc;outline-offset:2px}
- main{max-width:1100px;margin:0 auto 48px;background:#fff;border:1px solid var(--line);border-radius:0 var(--r) var(--r) var(--r);padding:18px} h2{margin:0 0 4px;font-size:18px} h3{margin:18px 0 6px;font-size:15px}
+ main{max-width:1100px;margin:0 auto 48px;background:var(--card);border:1px solid var(--line);border-radius:0 var(--r) var(--r) var(--r);padding:18px} h2{margin:0 0 4px;font-size:18px} h3{margin:18px 0 6px;font-size:15px}
  .small{font-size:13px;color:var(--muted)} .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
  .kpi{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--bg)} .kpi b{display:block;font-size:24px} .kpi span{font-size:12px;color:var(--muted)}
  table{width:100%;border-collapse:collapse;font-size:14px} th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)} th{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)} tbody tr[tabindex]{cursor:pointer} tbody tr[tabindex]:hover{background:var(--soft)}
- .btn{border:1.5px solid var(--accent);background:#fff;color:var(--accent-d);border-radius:10px;min-height:40px;padding:0 14px;font:inherit;font-weight:700;cursor:pointer} .btn.primary{background:var(--accent);color:#fff}
- .chip{display:inline-block;border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;margin:0 6px 6px 0;font:inherit;font-size:13px;cursor:pointer} .chip[aria-pressed=true]{border-color:var(--accent);background:var(--soft);font-weight:700}
- .tag{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:700;background:#f1f3f5} .tag.champion,.tag.new{background:#ebfbee;color:var(--ok)} .tag.at-risk,.tag.monthly-at-risk{background:#fff4e6;color:var(--warn)} .tag.lapsed{background:#f1f3f5;color:#495057}
+ .btn{border:1.5px solid var(--accent);background:var(--card);color:var(--accent-d);border-radius:10px;min-height:40px;padding:0 14px;font:inherit;font-weight:700;cursor:pointer} .btn.primary{background:var(--accent);color:#fff}
+ .chip{display:inline-block;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:5px 12px;margin:0 6px 6px 0;font:inherit;font-size:13px;cursor:pointer} .chip[aria-pressed=true]{border-color:var(--accent);background:var(--soft);font-weight:700}
+ .tag{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:700;background:var(--gray-bg,#f1f3f5)} .tag.champion,.tag.new{background:var(--ok-soft,#ebfbee);color:var(--ok)} .tag.at-risk,.tag.monthly-at-risk{background:var(--warn-soft,#fff4e6);color:var(--warn)} .tag.lapsed{background:var(--gray-bg,#f1f3f5);color:#495057}
  pre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px;font:13px/1.5 ui-monospace,Menlo,monospace} .two{display:grid;grid-template-columns:1fr 1fr;gap:16px} @media(max-width:800px){.two{grid-template-columns:1fr}}
  .bar{display:flex;height:22px;border-radius:8px;overflow:hidden;margin:8px 0} .bar i{display:block;height:100%} .legend span{display:inline-flex;align-items:center;gap:5px;margin-right:12px;font-size:12px;color:var(--muted)} .legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
- .note{border-left:4px solid #74c0fc;background:#f1f9ff;padding:8px 12px;border-radius:0 10px 10px 0;font-size:13px;margin:10px 0} [hidden]{display:none!important}
+ .note{border-left:4px solid #74c0fc;background:var(--note-bg,#f1f9ff);padding:8px 12px;border-radius:0 10px 10px 0;font-size:13px;margin:10px 0} [hidden]{display:none!important}
  .act{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;display:flex;gap:12px;align-items:flex-start;justify-content:space-between} .act b{display:block}
 </style></head><body>
 <header><b>🐾 Fur Good Donor CRM</b><span>Demo with synthetic donors (example.org emails). No emails are sent and no payments are real.</span><a href="staff.html">Staff CRM</a><a href="index.html" style="margin-left:0">Widget</a><a href="rescuer.html" style="margin-left:0">Rescuer dashboard</a></header>

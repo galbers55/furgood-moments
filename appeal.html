@@ -1,21 +1,23 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="theme.js"></script>
+<link rel="stylesheet" href="theme-dark.css">
 <title>Appeal page – Fur Good Moments (demo, no real payments)</title>
 <meta name="description" content="Public appeal page that every campaign in the staff CRM can produce: goal thermometer, share links, simulated gift. Demo only.">
 <style>
  :root{--ink:#1f2350;--muted:#5b6475;--line:#e8eaee;--bg:#fdf1e7;--accent:#b8195f;--accent-d:#8f1049;--soft:#fde4ef;--good:#1b7a34}
  *{box-sizing:border-box} body{margin:0;font:16px/1.55 ui-rounded,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
  :focus-visible{outline:3px solid #74c0fc;outline-offset:2px}
- .wrap{max-width:720px;margin:0 auto;padding:18px 16px 56px} .demo{background:#f1f9ff;border-left:4px solid #74c0fc;padding:8px 12px;border-radius:0 10px 10px 0;font-size:13px;margin:0 0 14px}
- .hero{background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px} .hero.giving-day{border-top:8px solid var(--accent)} .hero.monthly{border-top:8px solid var(--good)}
+ .wrap{max-width:720px;margin:0 auto;padding:18px 16px 56px} .demo{background:var(--note-bg,#f1f9ff);border-left:4px solid #74c0fc;padding:8px 12px;border-radius:0 10px 10px 0;font-size:13px;margin:0 0 14px}
+ .hero{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px} .hero.giving-day{border-top:8px solid var(--accent)} .hero.monthly{border-top:8px solid var(--good)}
  .kick{font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--accent-d)} h1{margin:6px 0 8px;font-size:28px;line-height:1.2} p{margin:8px 0}
- .thermo{margin:16px 0 4px} .bar{height:18px;border-radius:999px;background:#ece6dd;overflow:hidden} .bar i{display:block;height:100%;background:var(--good);transition:width .6s}
+ .thermo{margin:16px 0 4px} .bar{height:18px;border-radius:999px;background:var(--track,#ece6dd);overflow:hidden} .bar i{display:block;height:100%;background:var(--good);transition:width .6s}
  .nums{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:14px;color:var(--muted)} .nums b{color:var(--ink);font-size:18px}
- .card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px;margin-top:14px}
- .amts{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0} .amts button,.btn{border:1.5px solid var(--accent);background:#fff;color:var(--accent-d);border-radius:12px;min-height:48px;min-width:64px;padding:0 16px;font:inherit;font-weight:700;cursor:pointer} .amts button[aria-pressed=true],.btn.primary{background:var(--accent);color:#fff}
+ .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin-top:14px}
+ .amts{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0} .amts button,.btn{border:1.5px solid var(--accent);background:var(--card);color:var(--accent-d);border-radius:12px;min-height:48px;min-width:64px;padding:0 16px;font:inherit;font-weight:700;cursor:pointer} .amts button[aria-pressed=true],.btn.primary{background:var(--accent);color:#fff}
  label{display:block;font-size:14px;color:var(--muted);margin:10px 0 3px} input[type=text],input[type=email],input[type=number]{font:inherit;border:1px solid #d0d5dd;border-radius:10px;padding:10px 12px;min-height:46px;width:100%}
  .chk{display:flex;gap:10px;align-items:flex-start;color:var(--ink);font-size:14px} .chk input{width:22px;height:22px;margin-top:2px;flex:none}
- .small{font-size:13px;color:var(--muted)} .share{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px} .share a,.share button{min-height:44px;display:inline-flex;align-items:center;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--ink);font:inherit;text-decoration:none;cursor:pointer}
+ .small{font-size:13px;color:var(--muted)} .share{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px} .share a,.share button{min-height:44px;display:inline-flex;align-items:center;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;text-decoration:none;cursor:pointer}
  pre{white-space:pre-wrap;font:inherit;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:14px;margin:8px 0} [hidden]{display:none!important}
  .count{font-variant-numeric:tabular-nums;font-weight:700}
  .brandbar{display:flex;gap:12px;align-items:center;margin:0 0 12px} .brandbar img{max-height:48px;max-width:120px;border-radius:8px} .brandbar b{font-size:18px}

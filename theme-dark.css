@@ -1,0 +1,9 @@
+/* Dark theme for the public pages (index, team, crm, rescuer, appeal). Navy and pink, same family as the staff app. */
+html[data-theme=dark]{--ink:#ecedf7;--muted:#b3b6d6;--line:#34376a;--bg:#14152e;--card:#1d1f42;--soft:#3a1d33;--accent-soft:#3a1d33;--accent-d:#ff9cc4;--ok:#7ad08f;--ok-soft:#173d24;--warn:#f0b35a;--warn-soft:#3d3210;--good:#7ad08f;--note-bg:#12303a;--gray-bg:#272a55;--track:#34376a;--shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.35)}
+html[data-theme=dark] body{background:var(--bg);color:var(--ink)}
+html[data-theme=dark] header,html[data-theme=dark] header.host{background:#101230;color:var(--ink);border-bottom-color:var(--line)}
+html[data-theme=dark] .btn.primary:hover{background:#d02a78}
+html[data-theme=dark] input,html[data-theme=dark] select,html[data-theme=dark] textarea{background:var(--card);color:var(--ink);border-color:#4a4f8a}
+html[data-theme=dark] .chip{background:rgba(29,31,66,.92)}
+html[data-theme=dark] .drop{border-color:#4a4f8a}
+html[data-theme=dark] .match-badge{background:#237a35}
